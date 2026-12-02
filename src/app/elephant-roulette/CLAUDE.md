@@ -1,7 +1,8 @@
 # Elephant Roulette
 
 A white elephant gift swap: seven pixel cats in a circle, a pile of wrapped gifts in
-the middle. A proof of concept: you play against six bots, with dummy gifts.
+the middle. A proof of concept: you play against six bots, who bring dummy gifts. It's
+unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
 
 - `game.ts`: the rules as a pure reducer (`legalActions`, `applyAction`). No timers or
   UI, so a server can run the same code when real players join.
