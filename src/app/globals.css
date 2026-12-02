@@ -1525,7 +1525,7 @@ body:has(.er-page) {
   transition: scale var(--duration-travel) var(--ease-travel);
 }
 
-.er-gift-art > * {
+.er-gift-art > .er-sprite {
   grid-area: 1 / 1;
 }
 
