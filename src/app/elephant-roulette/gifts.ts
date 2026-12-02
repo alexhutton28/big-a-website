@@ -1,0 +1,115 @@
+// What's inside the gifts. You bring your own (a name, an optional link and an icon);
+// the bots bring dummy gifts. `appeal` (1 to 10) is how much bots want one; players
+// never see it. Gifts you bring are saved in localStorage and will later come from
+// other players, so they're parsed strictly.
+
+export type GiftItem = {
+  name: string;
+  appeal: number;
+  /** Key into `ITEM_SPRITES` in sprites.tsx: one of `ICONS`. */
+  sprite: string;
+  /** Where to find the real thing: an http(s) address, or empty. */
+  link: string;
+};
+
+const dummy = (name: string, appeal: number, sprite: string): GiftItem => ({
+  name,
+  appeal,
+  sprite,
+  link: '',
+});
+
+export const GIFTS: GiftItem[] = [
+  dummy('Rubber Duck', 4, 'duck'),
+  dummy('Snow Globe', 7, 'globe'),
+  dummy('Tiny Cactus', 5, 'cactus'),
+  dummy('Lava Lamp', 9, 'lava'),
+  dummy('Cocoa Mug', 6, 'mug'),
+  dummy('Fuzzy Sock', 3, 'sock'),
+  dummy('Disco Ball', 8, 'disco'),
+  dummy('Yarn Ball', 6, 'yarn'),
+  dummy('Fish Plushie', 7, 'fish'),
+  dummy('Fancy Candle', 5, 'candle'),
+  dummy('Tiny Top Hat', 8, 'hat'),
+  dummy('Catnip Mouse', 9, 'mouse'),
+];
+
+/** The icons a gift can show once it's opened, with their names for screen readers. */
+export const ICONS = GIFTS.map((g) => ({ sprite: g.sprite, label: g.name }));
+
+/** How many wrapped box shapes there are (`SHAPES` in sprites.tsx). */
+export const WRAP_SHAPES = 6;
+/** How many wrapping papers there are (`WRAPS` in sprites.tsx). */
+export const WRAP_COLORS = 7;
+
+/** How appealing bots find a gift a player brought: a real gift, better than most. */
+const BROUGHT_APPEAL = 8;
+
+export const GIFT_NAME_MAX = 32;
+export const GIFT_LINK_MAX = 500;
+
+/** A gift as you're filling it in before the game: the icon can still be unpicked. */
+export type GiftDraft = {
+  name: string;
+  link: string;
+  icon: string | null;
+  wrap: number;
+  shape: number;
+};
+
+/** What a player brings: the gift and the box it's wrapped in. */
+export type Bring = { item: GiftItem; wrap: number; shape: number };
+
+export const DEFAULT_DRAFT: GiftDraft = { name: '', link: '', icon: null, wrap: 0, shape: 0 };
+
+/** Folds runs of spaces and caps a gift's name. */
+export function cleanGiftName(name: string): string {
+  return name.replace(/\s+/g, ' ').trimStart().slice(0, GIFT_NAME_MAX);
+}
+
+/** The link as a full http(s) address, '' for none, or null if it isn't one. */
+export function cleanLink(link: string): string | null {
+  const text = link.trim();
+  if (text === '') return '';
+  if (text.length > GIFT_LINK_MAX) return null;
+  try {
+    // People paste "example.com/thing" without the https://
+    const url = new URL(/^[a-z][a-z\d+.-]*:/i.test(text) ? text : `https://${text}`);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    if (!url.hostname.includes('.')) return null;
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
+const index = (value: unknown, count: number) =>
+  Number.isInteger(value) && (value as number) >= 0 && (value as number) < count;
+
+/** A draft from untrusted data, or null if anything about it is off. */
+export function parseDraft(data: unknown): GiftDraft | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const { name, link, icon, wrap, shape } = data as Record<string, unknown>;
+  if (typeof name !== 'string' || typeof link !== 'string') return null;
+  if (icon !== null && !ICONS.some((i) => i.sprite === icon)) return null;
+  if (!index(wrap, WRAP_COLORS) || !index(shape, WRAP_SHAPES)) return null;
+  return {
+    name: cleanGiftName(name),
+    link: link.slice(0, GIFT_LINK_MAX),
+    icon: icon as string | null,
+    wrap: wrap as number,
+    shape: shape as number,
+  };
+}
+
+/** The gift a draft brings, or null until it has a name, an icon and a good link. */
+export function bringFrom(draft: GiftDraft): Bring | null {
+  const name = draft.name.trim();
+  const link = cleanLink(draft.link);
+  if (!name || draft.icon === null || link === null) return null;
+  return {
+    item: { name, appeal: BROUGHT_APPEAL, sprite: draft.icon, link },
+    wrap: draft.wrap,
+    shape: draft.shape,
+  };
+}

@@ -1,0 +1,21 @@
+/* Generated from the HuttonDesign System by gen-tokens.py. Do not edit by hand.
+   Import right after @import 'tailwindcss'. */
+@theme static {
+  --color-hearth: #2B1D2F;
+  --color-rug: #4A2C45;
+  --color-eggnog: #FFF3DC;
+  --color-ash: #B9A6B5;
+  --color-tinsel: #F4C95D;
+  --color-cranberry: #D6455D;
+  --color-spruce: #3E9E6E;
+  --color-icicle: #8FD3F4;
+  --ease-travel: cubic-bezier(0.45, 0, 0.25, 1);
+}
+
+.er-page {
+  --duration-unwrap: 450ms;
+  --duration-glow: 1.6s;
+  --duration-travel: 1.1s;
+  --duration-emote: 1.8s;
+  --duration-fade: 400ms;
+}

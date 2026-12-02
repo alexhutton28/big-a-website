@@ -1,0 +1,131 @@
+# Page System: Elephant Roulette
+
+> The white elephant game at `/elephant-roulette`. Adds to `design/hutton-design-system.md` and wins on this page.
+
+**Version 0.17 · December 1, 2026 · Size: small · Scope: `.er-page`**
+
+Draft for the proof of concept: Alex chose the font (Fredoka), but the palette isn't approved yet.
+
+## Feel
+
+- A cozy holiday party at night: cats in a circle on a rug, a pile of gifts in the middle.
+- Pixel art, crisp and warm.
+- Playful tension: every steal is a little moment.
+
+## Color
+
+| Name      | Hex       | Semantic roles | Used for                                             |
+| --------- | --------- | -------------- | ---------------------------------------------------- |
+| Hearth    | `#2B1D2F` |                | Page background and the header                       |
+| Rug       | `#4A2C45` |                | The rug the circle sits on, and the bottom bar       |
+| Eggnog    | `#FFF3DC` |                | Text                                                 |
+| Ash       | `#B9A6B5` |                | Quiet text: the feed and steal counts                |
+| Tinsel    | `#F4C95D` |                | Whose turn it is, gifts you can take, and links      |
+| Cranberry | `#D6455D` |                | Steals, card backs, contested cards and field errors |
+| Spruce    | `#3E9E6E` |                | Buttons                                              |
+| Icicle    | `#8FD3F4` |                | Frozen gifts                                         |
+
+## Typography
+
+Fredoka, through the `fredoka` class: soft, round and warm for a cozy party, and quiet enough to stay readable (the pixel art carries the pixel look). Chosen by Alex from a comparison of Nunito, Varela Round, Quicksand, Fredoka, Baloo 2 and the first draft's Pixelify Sans. Loaded in `src/app/elephant-roulette/layout.tsx`, weights 400 and 600.
+
+## Motion
+
+| Token             | Value                          |
+| ----------------- | ------------------------------ |
+| `duration-unwrap` | 450ms                          |
+| `duration-glow`   | 1.6s                           |
+| `duration-travel` | 1.1s                           |
+| `duration-emote`  | 1.8s                           |
+| `duration-fade`   | 400ms                          |
+| `ease-travel`     | cubic-bezier(0.45, 0, 0.25, 1) |
+
+- Every open and steal slides the gift from where it was (the pile, or the cat it was taken from) to the cat who chose it, over `duration-travel`, lifting as it goes. An opened gift travels still wrapped, then pops open over `duration-unwrap`. `TRAVEL_MS` in `ElephantRoulette.tsx` matches `duration-travel`.
+- Before the cards open, a 5, 4, 3, 2, 1 countdown pops up over the fan in big `tinsel` numbers (each over `duration-unwrap`), then Go! swells and fades over a second; the cards can't be grabbed until then.
+- A round of rock paper scissors waiting on a throw shows a countdown after 5 seconds, red and pulsing from the start (`Throw within 5s` for you, beside Waiting for … to throw for others).
+- A nudge shows a hand over the cat pointing toward its gift (👉 👈 👆 👇, whichever is closest).
+- A turn that runs past 30 seconds gets a 30-second countdown under its instruction, in `tinsel`; from 10 seconds the number turns `cranberry` and pulses each second. At zero a wrapped gift is opened for that cat (or, in the final swap, they keep theirs).
+- The cat editor is a button and a drawer that slides open and shut (its grid row grows from nothing, and its content fades) over `duration-unwrap`, and the setup panel is pinned to the top, so it grows downward.
+- At the end, every gift shakes three times for the cat who won it, once the last swap has landed, and what you went home with pops up big in the middle of the circle (2% of the stage a pixel) on a soft `tinsel` glow, with its name (linked) under it.
+- Drawing cards: a card someone grabs lifts out of the fan, then flips and slides (over `duration-travel`) to sit in front of its cat, straightening up. Bots grab after `BOT_GRAB_MS` plus up to `BOT_GRAB_JITTER_MS` and throw after `BOT_DRAW_MS` plus up to `BOT_DRAW_JITTER_MS`; the cards stay up `ORDER_SETTLE_MS` once all are taken.
+- Rock paper scissors: each cat's throw pops up over its head when everyone has thrown, and stays until the next round.
+- A nudge scoots the gift toward the middle of the circle and back over `NUDGE_MS` (700ms), with a 👉 over its cat.
+- Emotes float up from a cat and fade over `duration-emote` (`EMOTE_MS` matches it).
+- The cat whose turn it is glows, pulsing over `duration-glow`.
+- Bots wait `BOT_DELAY_MS` (the gift's trip plus 1.3s) in `ElephantRoulette.tsx` before they move, so each move can be followed.
+- Reduced motion: gifts jump to their new cat and open at once, cards flip and throws appear at once, a nudge blinks the gift in place, emotes fade in place, and the turn glow stays lit without pulsing.
+
+## Components
+
+### Circle
+
+- A square stage, as big as the space allows, with the rug as a circle inside it. Seven seats sit evenly around it, with you at the bottom. The wrapped gifts sit in two rows in the middle.
+- Each cat's number tile shows its place in the turn order.
+- The cats sit on the rug's edge, 41% from the middle (`SEAT_RADIUS`), and each holds its gift just in front of it, inside the circle around the pile, 27.5% from the middle (`HELD_RADIUS`). The pixel art is 0.6% of the stage a pixel so every gift fits there clear of the cats, each other and the pile, and the gift buttons' padding is a pixel of the art, so phones keep the same fit.
+- Each cat's name sits on the outside of the cat (below it, or above it for the cats across the top). A tile on its outer top corner, mostly above its head (`--er-tile-lift`), shows its number; once trading starts, it shows its trade status instead (🤝 open, 👍 done, nothing otherwise), and at the end it's gone. The top cats' names sit above the tile.
+- While trading, the pile is gone, so gifts draw bigger (0.75% of the stage a pixel) with their names under them and no steal pips (anything can be traded), centered 24% from the middle (`TRADE_RADIUS`); they shrink back when the game ends.
+- Hovering or focusing a gift says who brought it (From Mochi), and what it is once it's open (Lava Lamp, from Mochi), except while trading, when the name is already under it.
+- A picked gift is shown big (2.6 times) in the middle, still wrapped, while the other gifts blur and fade; its cat taps it to unwrap it (Tap your gift to unwrap it!), or it unwraps itself after 2 seconds (`UNWRAP_WAIT_MS`). It stays open there for `REVEAL_SHOW_MS`, then goes to its cat as the others come back into focus. Bots wait for the reveal to finish.
+- Pixel art is drawn at one size of pixel (`--er-px`), so gifts in bigger box shapes draw bigger.
+
+### Cat editor
+
+- Folded up to start (a `<details>`): a small cat, "Your Cat" with your name in `ash`, and Edit in `tinsel`. Opened, it shows a big preview of your cat (6px a pixel) with your name under it, beside a Name field and four rows of radio choices: Coat and Eyes as color swatches, Markings and Accessory as words. The chosen one is outlined in `tinsel`. The bots each have their own look, some with accessories.
+- An empty name shows as "You". Your name is bold at the table.
+
+### Gift editor
+
+- Under the folded cat editor: a preview of your wrapped gift with its icon beside it, next to a Name field and an optional Link field, then radio rows for Icon (the pixel-art icons), Wrapping (color swatches) and Box (each shape, in your wrapping). The setup panel fits on one screen without scrolling: on wide panels (680px and up) the choices sit in a second column, and on phones the icons and boxes draw at 2px a pixel instead of 3px and the preview at 3px instead of 4px. A link that isn't a web address outlines the field in `cranberry` with a message under it. Start waits for a name and an icon. It's kept between visits.
+- Once a gift is opened, its name links to the real thing wherever the feed names it, in `tinsel`, opening in a new tab.
+
+### Card fan
+
+- After Start, one face-down card per cat fans out over the rug (no gifts yet): `cranberry` backs with a `tinsel` stripe pattern. Free cards are buttons; a card being grabbed lifts, yours with a `tinsel` edge. A card that's someone's flips to show its number and their cat, and moves in front of them at 85% size, clear of the fan and the other cards; a contested one stays in the fan, face up with a `cranberry` tint and the cats playing for it.
+- Each cat's tile shows ? until it has a card, then its number.
+- When you're in a duel, Rock, Paper and Scissors buttons appear in the bottom bar.
+
+### Trade phase
+
+- After the final swap, when trading is on. A quiet `hearth` button by Done Trading says what pressing it does: Open to Trade, then Stop Taking Offers once you're open, while the status says you're open to trade. (It names the action rather than toggling a state, since a pressed-looking toggle didn't make closing clear.) An offer to you, or yours waiting on an answer, takes the instruction's place at the top, with Accept and Decline (and how many offers are waiting) or Withdraw under it, so the bottom bar keeps its size. The trade button holds the room of its longer label either way, so the bar doesn't shift when it changes. Open cats' tiles show 🤝, in `spruce`; it goes when they stop taking offers. Done Trading marks you done: your tile turns `icicle` blue with a 👍, your trade buttons give way to Rejoin Trading, and the instruction says you're waiting for the others. The round ends when every cat is done. If trading goes quiet for 10 seconds, a 15-second Trading ends in countdown shows under the instruction (any offer, answer or change starts it over), and at zero the round ends. Once only one cat is left trading, a 10-second countdown runs instead; if a cat rejoins, the quiet rule is back.
+- Gifts you can offer for are outlined with a dashed `spruce` edge (steals are `cranberry`). Tapping one sends your offer.
+- Offers to you and from you are listed under the status: Accept and Decline, or Withdraw. A trade shows 🤝 over both cats; a turned-down offer shows 🙅.
+
+### Bottom bar, instructions and feed
+
+- The bottom bar holds only the emotes (left, 42px) and the buttons (right), on one line unless they need to wrap, which on phones puts the buttons on a second row.
+- Instructions (whenever it's on you: grab a card, rock paper scissors, your turn, the final swap, trading time, and game over with what you went home with, plus Waiting for your turn… while other cats take theirs, until you've opened a gift, since then no turn is coming unless yours is stolen or you get the final swap) sit at the top of the page in `eggnog`, centered, up to two lines. They fade out over `duration-fade` once you've done what they asked, staying in place while they fade.
+- Everything else (whose turn it is, who's throwing) and the game's history, trade offers, turn-downs and cats finishing trading included, sit in a feed in the bottom right: plain `ash` text with no box, newest first. Three lines show; older ones slide down and fade out where they meet the bar. Hovering or focusing the feed scrolls back through the whole game; touch screens can always swipe it.
+- During the game the circle sits between the two, with room for two lines of instructions above (`--er-prompt-height`) and three lines of feed below (`--er-feed-height`).
+- Hovering or focusing an emote shows its name over it, including Nudge your gift, even while it's off.
+- Before Start, the hint (what's missing, or what you're bringing) sits at the bottom of the setup panel.
+
+### Emotes
+
+- Five emotes (clap, laugh, gasp, love it, grumpy) in the bottom bar, usable any time after Start. Bots react to steals and opens, and everyone claps at the end. They are emoji for the proof of concept, to be redrawn as pixel art.
+- A sixth, Nudge your gift (👉), is on while you hold a gift that isn't frozen: it pushes the gift toward the middle to tempt others into taking it. Now and then the bot with the least appealing gift nudges theirs.
+
+## Exceptions
+
+| Where                                                | Allowed    | Why                                                  |
+| ---------------------------------------------------- | ---------- | ---------------------------------------------------- |
+| Pixel art in `src/app/elephant-roulette/sprites.tsx` | Raw colors | They are artwork built in code, not interface colors |
+
+## Changelog
+
+- **December 1, 2026 · v0.17:** Gift reveals in the middle, a last-trader countdown, raised corner tiles that go at the end, trade-time hover text and offer counts.
+- **December 1, 2026 · v0.16:** Tiles back in the cats' corners, bigger named gifts while trading, offers at the top, hover text on gifts, and periods on instructions.
+- **December 1, 2026 · v0.15:** A wider circle with held gifts inside it, name lines with the tiles, a rock paper scissors time limit, Rejoin Trading, and a nudge hand that points at the gift.
+- **December 1, 2026 · v0.14:** Fredoka replaces Pixelify Sans.
+- **December 1, 2026 · v0.13:** Held gifts go clockwise of their cats, claimed cards no longer overlap, and offers show in the history.
+- **December 1, 2026 · v0.12:** Done Trading per cat with 👍 tiles and a quiet-trading countdown, urgent seconds in red, a 5-second card countdown, the end-of-game shake and prize, and a sliding cat drawer.
+- **December 1, 2026 · v0.11:** Draw countdown, slow-turn countdown, Waiting for your turn, new trading instructions, and a cat editor that opens downward.
+- **December 1, 2026 · v0.10:** Instructions at the top that fade out, a bigger bottom bar, emote names on hover, and a setup panel that fits on one screen.
+- **December 1, 2026 · v0.9:** Cat editor folds up, a slimmer bottom bar with only emotes and buttons, and a feed of the game in the bottom right.
+- **December 1, 2026 · v0.8:** Offers move onto the rug, the trade button names its action, and gift names wrap in the preview.
+- **December 1, 2026 · v0.7:** The card draw is first come, first served; rock paper scissors only for cards grabbed at the same time.
+- **December 1, 2026 · v0.6:** Trade phase.
+- **December 1, 2026 · v0.5:** Your own gift (name, link, icon, wrapping and box), a card draw with rock paper scissors for the turn order, and nudges.
+- **November 30, 2026 · v0.4:** Cat editor and names added.
+- **November 30, 2026 · v0.3:** Gift picker added.
+- **November 30, 2026 · v0.2:** Gift travel, number draw and emotes added.
+- **November 30, 2026 · v0.1:** Initial draft for the proof of concept.

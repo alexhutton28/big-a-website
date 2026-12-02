@@ -15,6 +15,7 @@ This system records the site as it is today. Where the code differs, it is track
 | Art Something          | `design/pages/art-something.md`          | `/art-something`          |
 | Guess That Flavor Text | `design/pages/guess-that-flavor-text.md` | `/guess-that-flavor-text` |
 | Limitless Check        | `design/pages/limitless-check.md`        | `/limitless-check`        |
+| Elephant Roulette      | `design/pages/elephant-roulette.md`      | `/elephant-roulette`      |
 
 ## 1. Rule tiers
 
