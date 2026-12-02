@@ -59,3 +59,52 @@ unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
 - A gift freezes after `MAX_STEALS` (3) steals.
 - Once everyone holds a gift, the first player in the turn order can swap with anyone
   or keep theirs, and the game ends.
+
+## Working on it
+
+- **Run it:** `npm run dev`, then `/elephant-roulette`. After changing the rules
+  (`game.ts`, `draw.ts`, `bots.ts`), run `npm run sim:elephant-roulette`: 2,000 bot-only
+  games that throw on a stalled draw, an illegal move, a loop, or a bad ending.
+- **The page's clocks:** rules take time as `at`, but for now the page runs the
+  countdowns (`useCountdown` for slow turns and quiet trading; the throw limit and the
+  deal ticks in effects). Online, the server should own them (issue #81).
+- **Instructions and feed:** `guidance()` decides both: a `prompt` at the top when it's on
+  you (it fades out when done, via `lastPrompt`), otherwise a `status` line on top of the
+  feed. An offer to you rides in the prompt as `prompt.offer`. The gift reveal (`step` 0
+  wrapped, 1 open, 2 gone) is derived from the log, keyed by its index.
+- **Layout:** everything is a percent of the square stage. `SEAT_RADIUS` 41,
+  `HELD_RADIUS` 27.5, `TRADE_RADIUS` 24, the pile rows, and `--er-px` (0.6% of the stage,
+  0.75% while trading) were measured together so no gift touches a cat, a name, a tile,
+  another gift or the pile, on desktop and phone. Change one and measure again: boxes
+  from each gift's `style.left/top` plus `offsetWidth/Height`, not
+  `getBoundingClientRect` (the in-app browser leaves transitions where they start).
+- **Testing in the in-app browser:** use a background tab, since every tab shares
+  `elephant-roulette-profile` and `elephant-roulette-gift` (Alex plays in his; back them
+  up or don't touch them). Drive the game with clicks from `javascript_tool`; scripts
+  time out at 45 seconds, so start a loop in `window.__run` and check it in a second
+  call. To force rock paper scissors, click a `.er-card[data-grabbed]` within 300ms of a
+  bot grabbing it. Animations don't advance there, so read state, not looks.
+- **Lint traps:** stylelint's `no-descending-specificity` (put `:where(...)` rules right
+  after the base rule, and give children a class rather than `> span`); the React
+  Compiler's rules (no `setState` in an effect body, so derive from keys and set state in
+  timer callbacks; no refs read in render, so don't pass handlers that touch refs into
+  render-time helpers like `guidance()`).
+
+## What Alex wants it to feel like
+
+- A cozy holiday party: Fredoka (his pick over a pixel font), quiet text, warm palette.
+  The palette is still a draft he hasn't approved.
+- The bottom bar holds only emotes and buttons and never changes size; buttons stay on
+  one line beside the emotes unless they don't fit.
+- What you need to do goes at the top and fades out once done; everything else is the
+  feed in the bottom right, `ash` text with no box, three lines showing.
+- Instructions end with punctuation. Countdowns turn red and pulse from 10 seconds. The
+  setup screen fits on one screen without scrolling.
+- Nothing should overlap: gifts, cats, names, tiles, cards. Check before calling a
+  layout change done.
+
+## Not done yet
+
+- Online play with friends (Cloudflare Durable Objects; issue #81), and a host who picks
+  the settings (trading on or off is already `GameSettings.trading`).
+- Emotes are emoji, to be redrawn as pixel art.
