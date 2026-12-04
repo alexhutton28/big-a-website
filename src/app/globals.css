@@ -1880,30 +1880,21 @@ body:has(.er-page[data-room='cocoa']) {
   outline-offset: 2px;
 }
 
-/* Your cat in the home page's top corner, and the panel it drops down to change your
-   cat and settings. The panel slides open like the setup panel's cat drawer */
-.er-me {
+/* Your cat in the home page's top corner. It opens a whole-screen view of your cat,
+   your settings and your past games */
+.er-me-button {
+  /* The cat at 2px a pixel: 32px */
+  --er-px: 2px;
+
   position: absolute;
   top: calc(env(safe-area-inset-top) + var(--spacing-3));
   right: var(--spacing-3);
   z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-.er-me-button {
-  /* The cat at 3px a pixel: 48px */
-  --er-px: 3px;
-
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  padding: var(--spacing-1) var(--spacing-2);
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-1);
   border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
   background: var(--color-rug);
-  color: var(--color-tinsel);
-  font: inherit;
   cursor: pointer;
 }
 
@@ -1912,67 +1903,103 @@ body:has(.er-page[data-room='cocoa']) {
   outline-offset: 2px;
 }
 
-.er-me-button:hover,
-.er-me[data-open] .er-me-button {
+.er-me-button:hover {
   border-color: var(--color-tinsel);
 }
 
-.er-me-arrow::after {
-  content: '▾';
-}
-
-.er-me[data-open] .er-me-arrow::after {
-  content: '▴';
-}
-
-.er-me-panel {
-  width: min(calc(100vw - var(--spacing-3) * 2), 30rem);
-  margin-top: var(--spacing-2);
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    grid-template-rows var(--duration-unwrap) var(--ease-travel),
-    opacity var(--duration-unwrap) var(--ease-travel);
-}
-
-.er-me[data-open] .er-me-panel {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* Scrolls when the page is too short for all of it */
-.er-me-inner {
-  min-height: 0;
-  max-height: calc(100dvh - env(safe-area-inset-top) - var(--spacing-3) * 2 - 64px);
+.er-me {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
   overflow-y: auto;
-  padding: var(--spacing-4);
-  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  padding-top: env(safe-area-inset-top);
   background: var(--color-hearth);
+  animation: er-fade-in var(--duration-fade) ease;
 }
 
-.er-me .er-me-title {
-  float: none;
-  width: auto;
-  margin: 0;
-  text-align: left;
-}
-
-.er-me-settings {
+.er-me-inner {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-2);
-  margin-top: var(--spacing-4);
+  gap: var(--spacing-4);
+  width: min(100%, 34rem);
+  margin: 0 auto;
+  padding: var(--spacing-4);
+  padding-bottom: calc(var(--spacing-5) + env(safe-area-inset-bottom));
+}
+
+/* Sections on the page itself, split by a faint line, so the cat's choices (in rug)
+   stand out the way they do in setup */
+.er-me-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.er-me-section + .er-me-section {
   padding-top: var(--spacing-4);
   border-top: 2px solid color-mix(in srgb, var(--color-eggnog) 12%, transparent);
 }
 
-.er-me-note {
+.er-me-empty {
   margin: 0;
-  color: var(--color-ash);
-  font-size: 14px;
+}
+
+/* Past games, newest first: the game and when, then what you went home with and what
+   you brought, each with its icon */
+.er-past {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.er-past-game {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  background: var(--color-rug);
+}
+
+.er-past-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.er-past-room {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.er-past-gift {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+/* The icon at 3px a pixel: 36px */
+.er-past-art {
+  --er-px: 3px;
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--er-px) * 12);
+  height: calc(var(--er-px) * 12);
+}
+
+.er-past-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Home: a wrapped gift, the name, and the two ways in */
@@ -3679,6 +3706,22 @@ body:has(.er-page[data-room='cocoa']) {
   line-height: 1.4;
 }
 
+/* In your cat's view the setting sits on the left, so its pop-up lines up with the
+   setting's left edge rather than hanging off the i */
+.er-me-section .er-toggle-row {
+  position: relative;
+}
+
+.er-me-section .er-info-wrap {
+  position: static;
+}
+
+.er-me-section .er-info-pop {
+  right: auto;
+  left: 0;
+  width: min(280px, 100%);
+}
+
 .er-info-wrap:has(.er-info:hover) .er-info-pop {
   display: block;
 }
@@ -3773,7 +3816,6 @@ body:has(.er-page[data-room='cocoa']) {
   .er-gift[data-reveal] .er-gift-art,
   :where(.er-stage) .er-gift,
   .er-cat-drawer,
-  .er-me-panel,
   .er-prompt,
   .er-prompt[data-shown] {
     transition: none;

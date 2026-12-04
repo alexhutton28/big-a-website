@@ -296,27 +296,6 @@ function RoomSettingsPanel({
   // The price as it's being typed: it can be empty for a moment, and the slider follows
   // it once it's a number
   const [priceText, setPriceText] = useState(String(settings.price));
-  // Whether the pop-up on what trading is shows (it also shows while the i is hovered).
-  // A tap anywhere else or Escape closes it.
-  const [tradeInfo, setTradeInfo] = useState(false);
-  const tradeInfoRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!tradeInfo) return;
-    const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent
-          ? e.key === 'Escape'
-          : !tradeInfoRef.current?.contains(e.target as Node)
-      )
-        setTradeInfo(false);
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [tradeInfo]);
   const setPrice = (price: number) => {
     setPriceText(String(price));
     set({ price });
@@ -484,22 +463,10 @@ function RoomSettingsPanel({
             <span className="er-toggle-track" aria-hidden="true" />
             Trading After the Last Swap
           </label>
-          <div className="er-info-wrap" ref={tradeInfoRef}>
-            <button
-              type="button"
-              className="er-info"
-              aria-label="What's trading?"
-              aria-expanded={tradeInfo}
-              aria-controls="er-trade-info"
-              onClick={() => setTradeInfo((open) => !open)}
-            >
-              i
-            </button>
-            <p id="er-trade-info" className="er-info-pop" role="status" hidden={!tradeInfo}>
-              Once every cat has a gift, anyone can offer to swap gifts with another cat. A swap
-              only happens if both say yes, and the game ends when everyone is done trading.
-            </p>
-          </div>
+          <InfoTip id="er-trade-info" label="What's trading?">
+            Once every cat has a gift, anyone can offer to swap gifts with another cat. A swap only
+            happens if both say yes, and the game ends when everyone is done trading.
+          </InfoTip>
         </div>
 
         <fieldset className="er-option-row">
@@ -575,6 +542,56 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           Got It
         </button>
       </div>
+    </div>
+  );
+}
+
+/** A little i in a circle beside a setting, showing what it means in a pop-up above it.
+    Tapping opens it, hovering shows it too, and a tap anywhere else or Escape closes it. */
+export function InfoTip({
+  id,
+  label,
+  children,
+}: {
+  id: string;
+  label: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (
+        e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)
+      ) {
+        // Escape closes the pop-up, not whatever it sits in
+        if (e instanceof KeyboardEvent) e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close, true);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close, true);
+    };
+  }, [open]);
+  return (
+    <div className="er-info-wrap" ref={ref}>
+      <button
+        type="button"
+        className="er-info"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+      >
+        i
+      </button>
+      <p id={id} className="er-info-pop" role="status" hidden={!open}>
+        {children}
+      </p>
     </div>
   );
 }

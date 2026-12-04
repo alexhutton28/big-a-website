@@ -88,7 +88,8 @@ import {
   tableSize,
   themeName,
 } from './rooms';
-import { HomeScreen, LobbyScreen, HowToPlay } from './Lobby';
+import { HomeScreen, LobbyScreen, HowToPlay, InfoTip } from './Lobby';
+import { addGame, parseHistory, pastGift, type PastGame } from './history';
 
 /** How long a gift takes to travel to the cat who chose it. Matches `duration-travel`. */
 const TRAVEL_MS = 1100;
@@ -210,6 +211,7 @@ const PROFILE_KEY = 'elephant-roulette-profile';
 const GIFT_KEY = 'elephant-roulette-gift';
 /** Your own choices from the menu's Settings, kept between visits. */
 const PREFS_KEY = 'elephant-roulette-prefs';
+const HISTORY_KEY = 'elephant-roulette-games';
 
 /** The bots, in the order they take empty seats, each with their own look. */
 const BOT_ROSTER: { name: string; look: CatLook }[] = [
@@ -276,6 +278,7 @@ function storedValue(key: string) {
 const profileStore = storedValue(PROFILE_KEY);
 const giftStore = storedValue(GIFT_KEY);
 const prefsStore = storedValue(PREFS_KEY);
+const historyStore = storedValue(HISTORY_KEY);
 const noSnapshot = () => null;
 
 /** Your own choices, as opposed to the host's settings for the game. */
@@ -521,6 +524,9 @@ export default function ElephantRoulette() {
   const prefs = useMemo(() => parseStored(savedPrefs, parsePrefs, DEFAULT_PREFS), [savedPrefs]);
   const updatePrefs = (next: Prefs) => prefsStore.write(JSON.stringify(next));
 
+  const savedHistory = useSyncExternalStore(historyStore.subscribe, historyStore.read, noSnapshot);
+  const history = useMemo(() => parseStored(savedHistory, parseHistory, []), [savedHistory]);
+
   const touch = useSyncExternalStore(subscribeTouch, readTouch, noTouch);
   /** The menu in the corner, and which of its screens is showing. */
   const [menu, setMenu] = useState<'main' | 'settings' | 'exit' | null>(null);
@@ -586,6 +592,25 @@ export default function ElephantRoulette() {
   const yourGift = playing ? giftOf(state, YOU) : undefined;
   const endRef = useRef<HTMLDivElement>(null);
   const over = playing && state.phase === 'done';
+  // Once a game ends, it goes into your past games: what you brought and went home with
+  const recorded = useRef<GameState | null>(null);
+  useEffect(() => {
+    if (!over || !yourGift || recorded.current === state) return;
+    const brought = state.gifts.find((g) => g.broughtBy === YOU);
+    if (!brought) return;
+    recorded.current = state;
+    const saved = parseStored(historyStore.read(), parseHistory, []);
+    historyStore.write(
+      JSON.stringify(
+        addGame(saved, {
+          at: Date.now(),
+          room: room.name,
+          brought: pastGift(brought.item),
+          won: pastGift(yourGift.item),
+        })
+      )
+    );
+  }, [over, yourGift, state, room.name]);
   // Frozen gifts can't be stolen, but anything can be traded
   const canNudge = !!yourGift && state.phase !== 'done' && (trading || !isFrozen(yourGift));
 
@@ -1040,7 +1065,13 @@ export default function ElephantRoulette() {
       data-room={stage === 'home' ? undefined : room.settings.room}
     >
       {stage === 'home' && (
-        <HomeCat profile={profile} prefs={prefs} onProfile={updateProfile} onPrefs={updatePrefs} />
+        <HomeCat
+          profile={profile}
+          prefs={prefs}
+          history={history}
+          onProfile={updateProfile}
+          onPrefs={updatePrefs}
+        />
       )}
       {stage === 'home' && (
         <HomeScreen
@@ -2400,73 +2431,137 @@ function CatOptions({ profile, onChange }: { profile: Profile; onChange: (p: Pro
   );
 }
 
-/** Your cat in the home page's top corner. It opens a panel to change your cat and
-    your settings, the same ones as the game's menu. */
+/** Your cat in the home page's top corner. It opens a whole-screen view of your cat,
+    your settings (the same as the game's menu) and your past games. */
 function HomeCat({
   profile,
   prefs,
+  history,
   onProfile,
   onPrefs,
 }: {
   profile: Profile;
   prefs: Prefs;
+  history: PastGame[];
   onProfile: (p: Profile) => void;
   onPrefs: (p: Prefs) => void;
 }) {
   const [open, setOpen] = useState(false);
-  // A tap anywhere else or Escape closes it, like the trading info in the lobby
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (
-        e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)
-      )
-        setOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
+  const name = profile.name.trim() || 'You';
   return (
-    <div className="er-me" ref={ref} data-open={open ? '' : undefined}>
+    <>
       <button
         type="button"
         className="er-me-button"
-        aria-label={`Your cat, ${profile.name.trim() || 'You'}`}
+        aria-label={`Your cat, ${name}`}
+        aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls="er-me-panel"
-        onClick={() => setOpen(!open)}
+        onClick={() => setOpen(true)}
       >
         <Cat look={profile.look} className="er-sprite" />
-        <span className="er-me-arrow" aria-hidden="true" />
       </button>
-      <div id="er-me-panel" className="er-me-panel" inert={!open}>
-        <div className="er-me-inner">
-          <h2 className="er-picker-title er-me-title">Your Cat</h2>
-          <CatOptions profile={profile} onChange={onProfile} />
-          <div className="er-me-settings">
-            <h2 className="er-picker-title er-me-title">Settings</h2>
-            <label className="er-toggle">
-              <input
-                className="er-toggle-input"
-                type="checkbox"
-                role="switch"
-                checked={prefs.muteFeed}
-                onChange={(e) => onPrefs({ ...prefs, muteFeed: e.target.checked })}
-              />
-              <span className="er-toggle-track" aria-hidden="true" />
-              Mute History Feed
-            </label>
-            <p className="er-me-note">
-              Hides the feed in the corner. The History Log still has everything.
-            </p>
+      {open && (
+        <div
+          className="er-me"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="er-me-cat"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOpen(false);
+          }}
+        >
+          <div className="er-me-inner">
+            <button
+              type="button"
+              className="er-back"
+              // Focus starts here, so Escape and Tab work straight away
+              autoFocus
+              onClick={() => setOpen(false)}
+            >
+              ‹ Back
+            </button>
+
+            <section className="er-me-section" aria-labelledby="er-me-cat">
+              <h2 id="er-me-cat" className="er-section-title">
+                Your Cat
+              </h2>
+              <CatOptions profile={profile} onChange={onProfile} />
+            </section>
+
+            <section className="er-me-section" aria-labelledby="er-me-settings">
+              <h2 id="er-me-settings" className="er-section-title">
+                Settings
+              </h2>
+              <div className="er-toggle-row">
+                <label className="er-toggle">
+                  <input
+                    className="er-toggle-input"
+                    type="checkbox"
+                    role="switch"
+                    checked={prefs.muteFeed}
+                    onChange={(e) => onPrefs({ ...prefs, muteFeed: e.target.checked })}
+                  />
+                  <span className="er-toggle-track" aria-hidden="true" />
+                  Mute History Feed
+                </label>
+                <InfoTip id="er-mute-info" label="What's muting the feed?">
+                  Hides the feed in the corner during a game. The History Log still has everything.
+                </InfoTip>
+              </div>
+            </section>
+
+            <section className="er-me-section" aria-labelledby="er-me-games">
+              <h2 id="er-me-games" className="er-section-title">
+                Past Games
+              </h2>
+              {history.length === 0 ? (
+                <p className="er-quiet er-me-empty">
+                  No games yet. Once you finish one, what you brought and what you went home with
+                  show up here.
+                </p>
+              ) : (
+                <ul className="er-past">
+                  {history.map((past) => (
+                    <li key={past.at} className="er-past-game">
+                      <div className="er-past-head">
+                        <span className="er-past-room">{past.room}</span>
+                        <span className="er-quiet">{pastDate(past.at)}</span>
+                      </div>
+                      <PastGiftLine label="Went home with" gift={past.won} />
+                      <PastGiftLine label="Brought" gift={past.brought} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         </div>
-      </div>
+      )}
+    </>
+  );
+}
+
+/** "Dec 4", or "Dec 4, 2025" from another year. */
+function pastDate(at: number) {
+  const date = new Date(at);
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+  });
+}
+
+/** A gift in your past games: its icon, what it was to you, and its name. */
+function PastGiftLine({ label, gift }: { label: string; gift: PastGame['won'] }) {
+  return (
+    <div className="er-past-gift">
+      <span className="er-past-art" aria-hidden="true">
+        <GiftItemSprite sprite={gift.sprite} className="er-sprite" />
+      </span>
+      <span className="er-past-text">
+        <span className="er-quiet">{label}</span>
+        <GiftName item={{ ...gift, appeal: 0 }} />
+      </span>
     </div>
   );
 }

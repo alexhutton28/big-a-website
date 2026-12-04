@@ -38,7 +38,8 @@ developer. When talking with whoever is asking for changes here:
 - `rooms.ts`: the host's settings (`RoomSettings`: description, or Other with the host's own,
   price, cats, trading, room color) with their cleaners, and the demo lobbies.
 - `Lobby.tsx`: the home page, the lobby with its settings panel, and How to Play.
-  Your cat in the home page's corner (`HomeCat`, with `CatOptions` shared with setup's `CatEditor`, and the menu's Mute History Feed) is in `ElephantRoulette.tsx`, since it uses the saved profile and prefs.
+  Your cat in the home page's corner (`HomeCat`: a whole-screen view with `CatOptions`, shared with setup's `CatEditor`, the menu's Mute History Feed, and Past Games) is in `ElephantRoulette.tsx`, since it uses the saved profile, prefs and history. `InfoTip` (the i pop-up) is exported from `Lobby.tsx`.
+- `history.ts`: your past games (`PastGame`: when, the game's name, what you brought and won), saved as `elephant-roulette-games` when a game ends, up to 30, with a strict parser.
 - `ElephantRoulette.tsx`: the page and the game. `Game.stage` is where you are (`home`,
   `lobby`, `setup`, `drawing`, `playing`) and `Game.room` the game's room. Seats sit on a
   circle with CSS `cos()`/`sin()` (`.er-seat` in `globals.css`), all sized from the square
@@ -109,7 +110,7 @@ developer. When talking with whoever is asking for changes here:
 - **The page's clocks:** rules take time as `at`, but for now the page runs the
   countdowns (`useCountdown` for slow turns and quiet trading; the throw limit and the
   deal ticks in effects). Online, the server should own them (issue #81).
-- **Saved data:** profile, gift and your menu settings (`elephant-roulette-prefs`) are
+- **Saved data:** profile, gift, your menu settings (`elephant-roulette-prefs`) and past games (`elephant-roulette-games`) are
   each one localStorage key with a strict parser. Fields added later (`fur`, `ribbon`,
   and `icon` once it couldn't be empty) fall back to a default when missing, so older saves still load; keep doing that.
 - **Touch screens:** `touch` (`(hover: none)`) makes a gift's first tap show what it is
