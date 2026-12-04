@@ -391,7 +391,7 @@ function RoomSettingsPanel({
             </span>
           </div>
           <p className="er-settings-hint">
-            Budget ±${BUDGET_SPREAD}, so gifts worth {budget(settings.price)}.
+            Budget ±${BUDGET_SPREAD}, gifts worth {budget(settings.price)}.
           </p>
         </div>
 
