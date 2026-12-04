@@ -38,6 +38,7 @@ developer. When talking with whoever is asking for changes here:
 - `rooms.ts`: the host's settings (`RoomSettings`: description, or Other with the host's own,
   price, cats, trading, room color) with their cleaners, and the demo lobbies.
 - `Lobby.tsx`: the home page, the lobby with its settings panel, and How to Play.
+  Your cat in the home page's corner (`HomeCat`, with `CatOptions` shared with setup's `CatEditor`, and the menu's Mute History Feed) is in `ElephantRoulette.tsx`, since it uses the saved profile and prefs.
 - `ElephantRoulette.tsx`: the page and the game. `Game.stage` is where you are (`home`,
   `lobby`, `setup`, `drawing`, `playing`) and `Game.room` the game's room. Seats sit on a
   circle with CSS `cos()`/`sin()` (`.er-seat` in `globals.css`), all sized from the square

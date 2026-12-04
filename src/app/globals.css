@@ -1749,36 +1749,39 @@ body:has(.er-page[data-room='cocoa']) {
   }
 }
 
+/* Gifts you can pick glow softly round their own shape, brighter when hovered: tinsel to
+   open, cranberry to steal, and spruce in the trade phase (a deal, not a steal) */
 .er-gift[data-can] {
-  cursor: pointer;
-  border-color: color-mix(in srgb, var(--color-tinsel) 60%, transparent);
-}
+  --er-can: var(--color-tinsel);
 
-.er-gift[data-can]:hover,
-.er-gift[data-can]:focus-visible {
-  border-color: var(--color-tinsel);
-  outline: none;
+  cursor: pointer;
 }
 
 .er-gift[data-held][data-can] {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--color-cranberry) 70%, transparent);
+  --er-can: var(--color-cranberry);
 }
 
-.er-gift[data-held][data-can]:hover,
-.er-gift[data-held][data-can]:focus-visible {
-  border-color: var(--color-cranberry);
-}
-
-/* In the trade phase, gifts you can offer for are outlined in spruce: a deal, not a steal */
 .er-gift[data-offer][data-can] {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--color-spruce) 80%, transparent);
+  --er-can: var(--color-spruce);
 }
 
-.er-gift[data-offer][data-can]:hover,
-.er-gift[data-offer][data-can]:focus-visible {
-  border-color: var(--color-spruce);
+.er-gift[data-can] .er-gift-art {
+  filter: drop-shadow(
+    0 0 calc(var(--er-px) * 1.5) color-mix(in srgb, var(--er-can) 70%, transparent)
+  );
+  transition:
+    scale var(--duration-travel) var(--ease-travel),
+    filter var(--duration-fade) ease;
+}
+
+.er-gift[data-can]:hover .er-gift-art,
+.er-gift[data-can]:focus-visible .er-gift-art {
+  filter: drop-shadow(0 0 calc(var(--er-px) * 0.5) var(--er-can))
+    drop-shadow(0 0 calc(var(--er-px) * 2.5) var(--er-can));
+}
+
+.er-gift[data-can]:focus-visible {
+  outline: none;
 }
 
 .er-gift[data-frozen] .er-sprite {
@@ -1875,6 +1878,101 @@ body:has(.er-page[data-room='cocoa']) {
 .er-back:focus-visible {
   outline: 2px solid var(--color-tinsel);
   outline-offset: 2px;
+}
+
+/* Your cat in the home page's top corner, and the panel it drops down to change your
+   cat and settings. The panel slides open like the setup panel's cat drawer */
+.er-me {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--spacing-3));
+  right: var(--spacing-3);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.er-me-button {
+  /* The cat at 3px a pixel: 48px */
+  --er-px: 3px;
+
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-1) var(--spacing-2);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: var(--color-rug);
+  color: var(--color-tinsel);
+  font: inherit;
+  cursor: pointer;
+}
+
+.er-me-button:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+.er-me-button:hover,
+.er-me[data-open] .er-me-button {
+  border-color: var(--color-tinsel);
+}
+
+.er-me-arrow::after {
+  content: '▾';
+}
+
+.er-me[data-open] .er-me-arrow::after {
+  content: '▴';
+}
+
+.er-me-panel {
+  width: min(calc(100vw - var(--spacing-3) * 2), 30rem);
+  margin-top: var(--spacing-2);
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows var(--duration-unwrap) var(--ease-travel),
+    opacity var(--duration-unwrap) var(--ease-travel);
+}
+
+.er-me[data-open] .er-me-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Scrolls when the page is too short for all of it */
+.er-me-inner {
+  min-height: 0;
+  max-height: calc(100dvh - env(safe-area-inset-top) - var(--spacing-3) * 2 - 64px);
+  overflow-y: auto;
+  padding: var(--spacing-4);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: var(--color-hearth);
+}
+
+.er-me .er-me-title {
+  float: none;
+  width: auto;
+  margin: 0;
+  text-align: left;
+}
+
+.er-me-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  margin-top: var(--spacing-4);
+  padding-top: var(--spacing-4);
+  border-top: 2px solid color-mix(in srgb, var(--color-eggnog) 12%, transparent);
+}
+
+.er-me-note {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 14px;
 }
 
 /* Home: a wrapped gift, the name, and the two ways in */
@@ -3404,6 +3502,17 @@ body:has(.er-page[data-room='cocoa']) {
   cursor: pointer;
 }
 
+/* The three bars: the middle one is the span, the others its shadows */
+.er-menu-bars {
+  width: round(var(--er-menu-size) * 0.5, 2px);
+  height: 2px;
+  border-radius: 1px;
+  background: currentcolor;
+  box-shadow:
+    0 calc(round(var(--er-menu-size) * 0.16, 1px) * -1) currentcolor,
+    0 round(var(--er-menu-size) * 0.16, 1px) currentcolor;
+}
+
 .er-menu-button:hover {
   border-color: var(--color-tinsel);
 }
@@ -3664,6 +3773,7 @@ body:has(.er-page[data-room='cocoa']) {
   .er-gift[data-reveal] .er-gift-art,
   :where(.er-stage) .er-gift,
   .er-cat-drawer,
+  .er-me-panel,
   .er-prompt,
   .er-prompt[data-shown] {
     transition: none;

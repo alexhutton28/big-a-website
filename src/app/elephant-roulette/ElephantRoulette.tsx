@@ -1040,6 +1040,9 @@ export default function ElephantRoulette() {
       data-room={stage === 'home' ? undefined : room.settings.room}
     >
       {stage === 'home' && (
+        <HomeCat profile={profile} prefs={prefs} onProfile={updateProfile} onPrefs={updatePrefs} />
+      )}
+      {stage === 'home' && (
         <HomeScreen
           lobbies={DEMO_LOBBIES}
           cats={(name) => BOT_ROSTER.find((b) => b.name === name)!.look}
@@ -1345,7 +1348,8 @@ export default function ElephantRoulette() {
                 aria-expanded={menu !== null}
                 onClick={() => setMenu('main')}
               >
-                <span aria-hidden="true">☰</span>
+                {/* Three bars drawn in CSS: the ☰ character sits off center in Fredoka */}
+                <span className="er-menu-bars" aria-hidden="true" />
               </button>
             )}
 
@@ -2302,8 +2306,6 @@ function guidance(
 
 /** Your cat's look and name, before the game starts. */
 function CatEditor({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
-  const setLook = (change: Partial<CatLook>) =>
-    onChange({ ...profile, look: { ...profile.look, ...change } });
   const [open, setOpen] = useState(false);
   return (
     // Closed to start, showing your cat and name, so the gift is what you see first. A
@@ -2327,64 +2329,145 @@ function CatEditor({ profile, onChange }: { profile: Profile; onChange: (p: Prof
       </button>
       <div id="er-cat-drawer" className="er-cat-drawer" inert={!open}>
         <div className="er-cat-drawer-inner">
-          <div className="er-cat-editor">
-            <div className="er-cat-preview">
-              <Cat look={profile.look} className="er-sprite" />
-              <span className="er-cat-preview-name">{profile.name.trim() || 'You'}</span>
-            </div>
-            <div className="er-cat-options">
-              <label className="er-field">
-                <span className="er-field-label">Name</span>
-                <input
-                  type="text"
-                  value={profile.name}
-                  maxLength={NAME_MAX}
-                  placeholder="You"
-                  autoComplete="nickname"
-                  spellCheck={false}
-                  onChange={(e) => onChange({ ...profile, name: cleanName(e.target.value) })}
-                />
-              </label>
-              <OptionRow
-                legend="Coat"
-                name="coat"
-                value={profile.look.coat}
-                options={COATS.map((c) => ({ label: c.name, swatch: c.fur }))}
-                onChange={(coat) => setLook({ coat })}
-              />
-              <OptionRow
-                legend="Fur"
-                name="fur"
-                value={profile.look.fur}
-                options={FURS.map((label) => ({ label }))}
-                onChange={(fur) => setLook({ fur })}
-              />
-              <OptionRow
-                legend="Markings"
-                name="markings"
-                value={profile.look.markings}
-                options={MARKINGS.map((label) => ({ label }))}
-                onChange={(markings) => setLook({ markings })}
-              />
-              <OptionRow
-                legend="Eyes"
-                name="eyes"
-                value={profile.look.eyes}
-                options={EYES.map((e) => ({ label: e.name, swatch: e.color }))}
-                onChange={(eyes) => setLook({ eyes })}
-              />
-              <OptionRow
-                legend="Accessory"
-                name="accessory"
-                value={profile.look.accessory}
-                options={ACCESSORIES.map((label) => ({ label }))}
-                onChange={(accessory) => setLook({ accessory })}
-              />
-            </div>
-          </div>
+          <CatOptions profile={profile} onChange={onChange} />
         </div>
       </div>
     </section>
+  );
+}
+
+/** Your cat beside its name and look options: in the setup panel's drawer and the home
+    page's corner. */
+function CatOptions({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
+  const setLook = (change: Partial<CatLook>) =>
+    onChange({ ...profile, look: { ...profile.look, ...change } });
+  return (
+    <div className="er-cat-editor">
+      <div className="er-cat-preview">
+        <Cat look={profile.look} className="er-sprite" />
+        <span className="er-cat-preview-name">{profile.name.trim() || 'You'}</span>
+      </div>
+      <div className="er-cat-options">
+        <label className="er-field">
+          <span className="er-field-label">Name</span>
+          <input
+            type="text"
+            value={profile.name}
+            maxLength={NAME_MAX}
+            placeholder="You"
+            autoComplete="nickname"
+            spellCheck={false}
+            onChange={(e) => onChange({ ...profile, name: cleanName(e.target.value) })}
+          />
+        </label>
+        <OptionRow
+          legend="Coat"
+          name="coat"
+          value={profile.look.coat}
+          options={COATS.map((c) => ({ label: c.name, swatch: c.fur }))}
+          onChange={(coat) => setLook({ coat })}
+        />
+        <OptionRow
+          legend="Fur"
+          name="fur"
+          value={profile.look.fur}
+          options={FURS.map((label) => ({ label }))}
+          onChange={(fur) => setLook({ fur })}
+        />
+        <OptionRow
+          legend="Markings"
+          name="markings"
+          value={profile.look.markings}
+          options={MARKINGS.map((label) => ({ label }))}
+          onChange={(markings) => setLook({ markings })}
+        />
+        <OptionRow
+          legend="Eyes"
+          name="eyes"
+          value={profile.look.eyes}
+          options={EYES.map((e) => ({ label: e.name, swatch: e.color }))}
+          onChange={(eyes) => setLook({ eyes })}
+        />
+        <OptionRow
+          legend="Accessory"
+          name="accessory"
+          value={profile.look.accessory}
+          options={ACCESSORIES.map((label) => ({ label }))}
+          onChange={(accessory) => setLook({ accessory })}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Your cat in the home page's top corner. It opens a panel to change your cat and
+    your settings, the same ones as the game's menu. */
+function HomeCat({
+  profile,
+  prefs,
+  onProfile,
+  onPrefs,
+}: {
+  profile: Profile;
+  prefs: Prefs;
+  onProfile: (p: Profile) => void;
+  onPrefs: (p: Prefs) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  // A tap anywhere else or Escape closes it, like the trading info in the lobby
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (
+        e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)
+      )
+        setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+  return (
+    <div className="er-me" ref={ref} data-open={open ? '' : undefined}>
+      <button
+        type="button"
+        className="er-me-button"
+        aria-label={`Your cat, ${profile.name.trim() || 'You'}`}
+        aria-expanded={open}
+        aria-controls="er-me-panel"
+        onClick={() => setOpen(!open)}
+      >
+        <Cat look={profile.look} className="er-sprite" />
+        <span className="er-me-arrow" aria-hidden="true" />
+      </button>
+      <div id="er-me-panel" className="er-me-panel" inert={!open}>
+        <div className="er-me-inner">
+          <h2 className="er-picker-title er-me-title">Your Cat</h2>
+          <CatOptions profile={profile} onChange={onProfile} />
+          <div className="er-me-settings">
+            <h2 className="er-picker-title er-me-title">Settings</h2>
+            <label className="er-toggle">
+              <input
+                className="er-toggle-input"
+                type="checkbox"
+                role="switch"
+                checked={prefs.muteFeed}
+                onChange={(e) => onPrefs({ ...prefs, muteFeed: e.target.checked })}
+              />
+              <span className="er-toggle-track" aria-hidden="true" />
+              Mute History Feed
+            </label>
+            <p className="er-me-note">
+              Hides the feed in the corner. The History Log still has everything.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
