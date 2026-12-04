@@ -52,8 +52,8 @@ import {
   DEFAULT_DRAFT,
   GIFT_LINK_MAX,
   GIFT_NAME_MAX,
-  ICONS,
   bringFrom,
+  iconsFor,
   cleanGiftName,
   cleanLink,
   giftNameOf,
@@ -81,6 +81,7 @@ import {
 import { Cat, GiftItemSprite, RIBBONS, SHAPE_NAMES, WRAPS, WrappedGift } from './sprites';
 import {
   type RoomSettings,
+  type ThemeId,
   DEFAULT_ROOM,
   DEMO_LOBBIES,
   budget,
@@ -1278,23 +1279,31 @@ export default function ElephantRoulette() {
             {stage === 'setup' && (
               <div className="er-picker">
                 <CatEditor profile={profile} onChange={updateProfile} />
-                <GiftEditor draft={draft} onChange={updateDraft} />
+                <GiftEditor draft={draft} theme={room.settings.theme} onChange={updateDraft} />
                 {/* Start sits with the setup it starts from. A gift is always picked, so it
                 only waits on a link that isn't a web address */}
                 <div className="er-picker-foot">
-                  <button
-                    type="button"
-                    className="er-button er-button-quiet"
-                    onClick={() => setGame((g) => ({ ...g, stage: 'lobby' }))}
-                  >
-                    Back
-                  </button>
                   <p className="er-picker-hint" aria-live="polite">
                     {lobbyHint(draft, room.settings)}
                   </p>
-                  <button type="button" className="er-button" onClick={start} disabled={!bring}>
-                    Start
-                  </button>
+                  {/* Like the lobby's Leave and Next */}
+                  <div className="er-lobby-actions">
+                    <button
+                      type="button"
+                      className="er-button er-button-quiet"
+                      onClick={() => setGame((g) => ({ ...g, stage: 'lobby' }))}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      className="er-button er-grow"
+                      onClick={start}
+                      disabled={!bring}
+                    >
+                      Start
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -2380,8 +2389,18 @@ function CatEditor({ profile, onChange }: { profile: Profile; onChange: (p: Prof
 }
 
 /** The gift you're bringing: what it is, where to find it, its icon and its wrapping. */
-function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftDraft) => void }) {
+function GiftEditor({
+  draft,
+  theme,
+  onChange,
+}: {
+  draft: GiftDraft;
+  /** The game's theme: its own icons come first. */
+  theme: ThemeId;
+  onChange: (d: GiftDraft) => void;
+}) {
   const set = (change: Partial<GiftDraft>) => onChange({ ...draft, ...change });
+  const icons = iconsFor(theme);
   const badLink = cleanLink(draft.link) === null;
   return (
     <section className="er-picker-section" aria-labelledby="er-gift-title">
@@ -2445,12 +2464,12 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
           <OptionRow
             legend="Icon"
             name="icon"
-            value={ICONS.findIndex((i) => i.sprite === draft.icon)}
-            options={ICONS.map((i) => ({
+            value={icons.findIndex((i) => i.sprite === draft.icon)}
+            options={icons.map((i) => ({
               label: i.label,
               art: <GiftItemSprite sprite={i.sprite} className="er-sprite" />,
             }))}
-            onChange={(i) => set({ icon: ICONS[i].sprite })}
+            onChange={(i) => set({ icon: icons[i].sprite })}
           />
           <OptionRow
             legend="Box"

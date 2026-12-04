@@ -10,6 +10,7 @@ import {
   type Lobby,
   type RoomSettings,
   BUDGET_SPREAD,
+  DESCRIPTION_MAX,
   MAX_CATS,
   MIN_CATS,
   PRICE_MAX,
@@ -19,13 +20,15 @@ import {
   THEMES,
   THEME_MAX,
   budget,
+  descriptionOf,
   cleanCats,
+  cleanDescription,
   cleanPrice,
   cleanTheme,
   tableSize,
   themeName,
 } from './rooms';
-import { Cat, ThemeIcon, WrappedGift } from './sprites';
+import { Cat, WrappedGift } from './sprites';
 
 /** An empty seat: a cat's outline. */
 function EmptySeat() {
@@ -40,7 +43,6 @@ function EmptySeat() {
 function ThemeStamp({ settings }: { settings: RoomSettings }) {
   return (
     <span className="er-stamp" data-theme={settings.theme}>
-      <ThemeIcon theme={settings.theme} />
       {themeName(settings)}
     </span>
   );
@@ -179,9 +181,7 @@ export function LobbyScreen({
           <h1 id="er-lobby-title" className="er-invite-title">
             {name}
           </h1>
-          <p className="er-invite-text">
-            Everyone brings a wrapped gift. Take turns opening one or stealing someone else&rsquo;s.
-          </p>
+          <p className="er-invite-text">{descriptionOf(settings)}</p>
         </section>
 
         <section className="er-here" aria-labelledby="er-here-title">
@@ -314,6 +314,19 @@ function RoomSettingsPanel({
         </p>
       )}
       <fieldset className="er-settings-body" disabled={locked}>
+        {/* Shows on the game's tag above, as it's typed */}
+        <label className="er-field">
+          <span className="er-field-label">Description</span>
+          <textarea
+            className="er-description"
+            rows={2}
+            value={settings.description}
+            maxLength={DESCRIPTION_MAX}
+            placeholder={descriptionOf({ ...settings, description: '' })}
+            onChange={(e) => set({ description: cleanDescription(e.target.value) })}
+          />
+        </label>
+
         <fieldset className="er-option-row">
           <legend className="er-field-label">Theme, a guide for what to bring</legend>
           <div className="er-options">
@@ -325,7 +338,6 @@ function RoomSettingsPanel({
                   checked={settings.theme === theme.id}
                   onChange={() => set({ theme: theme.id })}
                 />
-                <ThemeIcon theme={theme.id} />
                 {theme.name}
               </label>
             ))}

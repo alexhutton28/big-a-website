@@ -3,6 +3,8 @@
 // never see it. Gifts you bring are saved in localStorage and will later come from
 // other players, so they're parsed strictly.
 
+import type { ThemeId } from './rooms';
+
 export type GiftItem = {
   name: string;
   appeal: number;
@@ -34,8 +36,40 @@ export const GIFTS: GiftItem[] = [
   dummy('Catnip Mouse', 9, 'mouse'),
 ];
 
-/** The icons a gift can show once it's opened, with their names for screen readers. */
-export const ICONS = GIFTS.map((g) => ({ sprite: g.sprite, label: g.name }));
+type Icon = { sprite: string; label: string };
+
+/** Icons for the themes with things of their own to bring. Only you pick these: the
+    bots' gifts are `GIFTS`. */
+export const THEME_ICONS: Partial<Record<ThemeId, Icon[]>> = {
+  sports: [
+    { sprite: 'trophy', label: 'Trophy' },
+    { sprite: 'medal', label: 'Gold Medal' },
+    { sprite: 'dumbbell', label: 'Dumbbell' },
+  ],
+  art: [
+    { sprite: 'palette', label: 'Paint Palette' },
+    { sprite: 'brush', label: 'Paintbrush' },
+    { sprite: 'crayon', label: 'Crayon' },
+  ],
+  travel: [
+    { sprite: 'suitcase', label: 'Suitcase' },
+    { sprite: 'plane', label: 'Toy Plane' },
+    { sprite: 'camera', label: 'Camera' },
+  ],
+};
+
+/** The icons a gift can show once it's opened, with their names for screen readers:
+    the bots' gifts, then each theme's. */
+export const ICONS: Icon[] = [
+  ...GIFTS.map((g) => ({ sprite: g.sprite, label: g.name })),
+  ...Object.values(THEME_ICONS).flat(),
+];
+
+/** The icons in the order the gift picker shows them: the game's theme's first. */
+export function iconsFor(theme: ThemeId): Icon[] {
+  const first = THEME_ICONS[theme] ?? [];
+  return [...first, ...ICONS.filter((i) => !first.includes(i))];
+}
 
 /** How many wrapped box shapes there are (`SHAPES` in sprites.tsx). */
 export const WRAP_SHAPES = 6;

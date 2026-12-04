@@ -2021,18 +2021,8 @@ body:has(.er-page[data-room='cocoa']) {
   stroke-width: 0.8;
 }
 
-/* A theme's little pixel icon, in its text's color, before its name */
-.er-theme-icon {
-  flex: none;
-  width: 1em;
-  height: 1em;
-}
-
 /* A theme's stamp, in its own color */
 .er-stamp {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-1);
   padding: var(--spacing-1) var(--spacing-3);
   background: var(--color-tinsel);
   color: var(--color-hearth);
@@ -2515,17 +2505,15 @@ body:has(.er-page[data-room='cocoa']) {
   content: ' ▴';
 }
 
-/* The bottom of the setup panel: what you're bringing, and Start */
+/* The bottom of the setup panel: what you're bringing, then Back and Start, like the
+   lobby's Leave and Next */
 .er-picker-foot {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--spacing-3);
 }
 
 .er-picker-hint {
-  flex: 1 1 160px;
   margin: 0;
   color: var(--color-ash);
   font-size: 14px;
@@ -2654,7 +2642,8 @@ body:has(.er-page[data-room='cocoa']) {
 }
 
 /* 16px, so iPhones don't zoom in on it */
-.er-field input {
+.er-field input,
+.er-field textarea {
   padding: var(--spacing-2) var(--spacing-3);
   border: 2px solid color-mix(in srgb, var(--color-eggnog) 25%, transparent);
   border-radius: 0;
@@ -2664,7 +2653,8 @@ body:has(.er-page[data-room='cocoa']) {
   font-size: 16px;
 }
 
-.er-field input::placeholder {
+.er-field input::placeholder,
+.er-field textarea::placeholder {
   color: var(--color-ash);
 }
 
@@ -2672,9 +2662,16 @@ body:has(.er-page[data-room='cocoa']) {
   border-color: var(--color-cranberry);
 }
 
-.er-field input:focus-visible {
+.er-field input:focus-visible,
+.er-field textarea:focus-visible {
   border-color: var(--color-tinsel);
   outline: none;
+}
+
+/* The game's description: a couple of lines, growing taller if dragged */
+.er-description {
+  line-height: 1.4;
+  resize: vertical;
 }
 
 .er-field-error {
@@ -2700,9 +2697,6 @@ body:has(.er-page[data-room='cocoa']) {
 
 .er-option {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-1);
   padding: var(--spacing-2) var(--spacing-3);
   border: 2px solid transparent;
   background: var(--color-rug);
@@ -3295,9 +3289,10 @@ body:has(.er-page[data-room='cocoa']) {
   background: var(--color-hearth);
 }
 
-/* On the home page and lobby the quiet buttons sit on the background, so they take
-   the rug's color to stand out */
-.er-screen .er-button-quiet {
+/* On the home page, the lobby and the setup panel the quiet buttons sit on the
+   background, so they take the rug's color to stand out */
+.er-screen .er-button-quiet,
+.er-picker .er-button-quiet {
   border-bottom-color: color-mix(in srgb, var(--color-rug) 60%, black);
   background: var(--color-rug);
 }

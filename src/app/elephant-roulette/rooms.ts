@@ -16,6 +16,11 @@ export const BUDGET_SPREAD = 5;
 
 export const THEME_MAX = 24;
 
+/** The game's description on its tag in the lobby, which the host can change. */
+export const DESCRIPTION_MAX = 140;
+export const DEFAULT_DESCRIPTION =
+  'Everyone chooses a gift to bring. Take turns opening one or stealing someone else’s.';
+
 /** Themes are a guide for what to bring. Other is the host's own, typed in. */
 export const THEMES = [
   { id: 'anything', name: 'Anything Goes' },
@@ -37,6 +42,8 @@ export const ROOMS = [
 export type RoomId = (typeof ROOMS)[number]['id'];
 
 export type RoomSettings = {
+  /** What the game's about, in the host's words (the default while it's empty). */
+  description: string;
   theme: ThemeId;
   /** The theme typed in for Other. */
   customTheme: string;
@@ -52,6 +59,7 @@ export type RoomSettings = {
 };
 
 export const DEFAULT_ROOM: RoomSettings = {
+  description: DEFAULT_DESCRIPTION,
   theme: 'anything',
   customTheme: '',
   price: 20,
@@ -64,6 +72,16 @@ export const DEFAULT_ROOM: RoomSettings = {
 /** Folds runs of spaces and caps a typed theme. */
 export function cleanTheme(theme: string): string {
   return theme.replace(/\s+/g, ' ').trimStart().slice(0, THEME_MAX);
+}
+
+/** Folds runs of spaces and caps a typed description. */
+export function cleanDescription(description: string): string {
+  return description.replace(/\s+/g, ' ').trimStart().slice(0, DESCRIPTION_MAX);
+}
+
+/** The description as it reads: the host's, or the default while that's empty. */
+export function descriptionOf(settings: RoomSettings): string {
+  return settings.description.trim() || DEFAULT_DESCRIPTION;
 }
 
 /** A price from the slider or the text box, as a whole number in range. */

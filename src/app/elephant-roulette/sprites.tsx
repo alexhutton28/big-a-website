@@ -5,7 +5,6 @@
 import type { CSSProperties } from 'react';
 import { COATS, EYES, FURS, MARKINGS, type CatLook } from './cats';
 import { DEFAULT_RIBBONS } from './gifts';
-import type { ThemeId } from './rooms';
 
 type Grid = string[];
 type Colors = Record<string, string>;
@@ -503,30 +502,165 @@ const ITEM_SPRITES: Record<string, { grid: Grid; colors: Colors }> = {
       '............',
     ],
     colors: { g: '#9aa0b0', p: '#f29bb0', t: '#f29bb0', k: OUTLINE },
+  }, // Sports
+  trophy: {
+    grid: [
+      '..yyyyyyyy..',
+      'yyyyyyyyyyyy',
+      'y.yysyyyyy.y',
+      'y.yysyyyyy.y',
+      '.yyysyyyyyy.',
+      '..yyyyyyyd..',
+      '...yyyyyd...',
+      '.....yd.....',
+      '.....yd.....',
+      '....yyyd....',
+      '..bbbbbbbb..',
+      '..bbbbbbbb..',
+    ],
+    colors: { y: '#f4c95d', d: '#c99a2e', s: '#fff3dc', b: '#7a4a32' },
+  },
+  medal: {
+    grid: [
+      '.rr......bb.',
+      '..rr....bb..',
+      '...rr..bb...',
+      '....rrbb....',
+      '....yyyy....',
+      '...yyyyyy...',
+      '..yysyyyyd..',
+      '..ysyyyyyd..',
+      '..yyyyyyyd..',
+      '..yyyyyydd..',
+      '...ydddddd..',
+      '....dddd....',
+    ],
+    colors: { r: '#d6455d', b: '#6fb7ff', y: '#f4c95d', d: '#c99a2e', s: '#fff3dc' },
+  },
+  dumbbell: {
+    grid: [
+      '............',
+      '............',
+      '............',
+      '.gg......gg.',
+      'gggg....gggg',
+      'ggggmmmmgggg',
+      'ggggmmmmgggg',
+      'gggg....gggg',
+      '.gg......gg.',
+      '............',
+      '............',
+      '............',
+    ],
+    colors: { g: '#5a5f73', m: '#c9cdd8' },
+  },
+  // Art
+  palette: {
+    grid: [
+      '............',
+      '...tttttt...',
+      '..ttrrttbbt.',
+      '.tttrrttbbtt',
+      '.ttttttttttt',
+      '.tyyttt..ttt',
+      '.tyyttt..tt.',
+      '.ttttttttt..',
+      '..tggttpptt.',
+      '..tggttppt..',
+      '...tttttt...',
+      '............',
+    ],
+    colors: { t: '#e3b98a', r: '#d6455d', b: '#6fb7ff', y: '#f4c95d', g: '#5cb87a', p: '#a98be8' },
+  },
+  brush: {
+    grid: [
+      '..........hh',
+      '.........hhh',
+      '........hhh.',
+      '.......hhh..',
+      '......hhh...',
+      '.....fff....',
+      '....fff.....',
+      '...ppp......',
+      '..ppp.......',
+      '.ppp........',
+      '.pp.........',
+      'p...........',
+    ],
+    colors: { h: '#c8643c', f: '#c9cdd8', p: '#5b8def' },
+  },
+  crayon: {
+    grid: [
+      '.....rr.....',
+      '....rrrr....',
+      '...rrrrrr...',
+      '...wwwwww...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...wwwwww...',
+      '...rrrrrr...',
+    ],
+    colors: { r: '#ef7a8c', w: '#fff3dc' },
+  },
+  // Travel
+  suitcase: {
+    grid: [
+      '............',
+      '....hhhh....',
+      '....h..h....',
+      '.bbbbbbbbbb.',
+      '.bbsbbbbsbb.',
+      '.bbsbbbbsbb.',
+      '.bbsbbbbsbb.',
+      '.bbsbbbbsbb.',
+      '.bbsbbbbsbb.',
+      '.bbbbbbbbbb.',
+      '..k......k..',
+      '............',
+    ],
+    colors: { h: '#4f2d1d', b: '#3e9e6e', s: '#f4c95d', k: '#33303a' },
+  },
+  plane: {
+    grid: [
+      '............',
+      '............',
+      '.t..........',
+      '.tt.........',
+      '.ttt........',
+      '.wwwwwwwwww.',
+      'wwbwbwbwbwwr',
+      '.wwwwwwwwww.',
+      '.....ww.....',
+      '....ww......',
+      '...ww.......',
+      '............',
+    ],
+    colors: { t: '#d6455d', w: '#f2f6fa', b: '#6fb7ff', r: '#d6455d' },
+  },
+  camera: {
+    grid: [
+      '............',
+      '............',
+      '...kkk......',
+      '.kkkkkkkkkk.',
+      '.kkkggggkrk.',
+      '.kkgllllgkk.',
+      '.kkglwllgkk.',
+      '.kkgllllgkk.',
+      '.kkkggggkkk.',
+      '.kkkkkkkkkk.',
+      '............',
+      '............',
+    ],
+    colors: { k: '#4a4652', g: '#9aa0b0', l: '#6fb7ff', w: '#ffffff', r: '#d6455d' },
   },
 };
 
 export function GiftItemSprite({ sprite, className }: { sprite: string; className?: string }) {
   const art = ITEM_SPRITES[sprite];
   return <PixelSprite grid={art.grid} colors={art.colors} className={className} />;
-}
-
-// Each theme's little icon, 7 by 7, drawn in the text's own color (x): a star for Anything
-// Goes, a ball for Sports, a palette for Art, a plane for Travel and a pencil for Other
-const THEME_ICONS: Record<ThemeId, Grid> = {
-  anything: ['...x...', '..xxx..', 'xxxxxxx', '.xxxxx.', '..xxx..', '.xx.xx.', '.x...x.'],
-  sports: ['..xxx..', '.x.x.x.', 'x..x..x', 'xxxxxxx', 'x..x..x', '.x.x.x.', '..xxx..'],
-  art: ['..xxxx.', '.xxxxxx', 'xx.xx.x', 'xxxxxxx', 'xx..xxx', 'xxx.xx.', '.xxxx..'],
-  travel: ['...x...', '...x...', '.xxxxx.', 'xxxxxxx', '...x...', '..xxx..', '.xx.xx.'],
-  other: ['.....xx', '....x.x', '...x.x.', '..x.x..', '.x.x...', 'xxx....', 'xx.....'],
-};
-
-export function ThemeIcon({ theme }: { theme: ThemeId }) {
-  return (
-    <PixelSprite
-      grid={THEME_ICONS[theme]}
-      colors={{ x: 'currentColor' }}
-      className="er-theme-icon"
-    />
-  );
 }
