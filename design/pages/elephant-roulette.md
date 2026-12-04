@@ -2,7 +2,7 @@
 
 > The white elephant game at `/elephant-roulette`. Adds to `design/hutton-design-system.md` and wins on this page.
 
-**Version 0.18 · December 3, 2026 · Size: small · Scope: `.er-page`**
+**Version 0.19 · December 3, 2026 · Size: small · Scope: `.er-page`**
 
 Draft for the proof of concept: Alex chose the font (Fredoka), but the palette isn't approved yet.
 
@@ -14,16 +14,22 @@ Draft for the proof of concept: Alex chose the font (Fredoka), but the palette i
 
 ## Color
 
-| Name      | Hex       | Semantic roles | Used for                                             |
-| --------- | --------- | -------------- | ---------------------------------------------------- |
-| Hearth    | `#2B1D2F` |                | Page background                                      |
-| Rug       | `#4A2C45` |                | The rug the circle sits on, and the bottom bar       |
-| Eggnog    | `#FFF3DC` |                | Text                                                 |
-| Ash       | `#B9A6B5` |                | Quiet text: the feed and steal counts                |
-| Tinsel    | `#F4C95D` |                | Whose turn it is, gifts you can take, and links      |
-| Cranberry | `#D6455D` |                | Steals, card backs, contested cards and field errors |
-| Spruce    | `#3E9E6E` |                | Buttons                                              |
-| Icicle    | `#8FD3F4` |                | Frozen gifts                                         |
+| Name         | Hex       | Semantic roles | Used for                                             |
+| ------------ | --------- | -------------- | ---------------------------------------------------- |
+| Hearth       | `#2B1D2F` |                | Page background                                      |
+| Rug          | `#4A2C45` |                | The rug the circle sits on, and the bottom bar       |
+| Eggnog       | `#FFF3DC` |                | Text                                                 |
+| Ash          | `#B9A6B5` |                | Quiet text: the feed and steal counts                |
+| Tinsel       | `#F4C95D` |                | Whose turn it is, gifts you can take, and links      |
+| Cranberry    | `#D6455D` |                | Steals, card backs, contested cards and field errors |
+| Spruce       | `#3E9E6E` |                | Buttons                                              |
+| Icicle       | `#8FD3F4` |                | Frozen gifts                                         |
+| Pine         | `#1E2A24` |                | The Pine room's background, in place of Hearth       |
+| Pine Rug     | `#2F4A3C` |                | The Pine room's rug and bar, in place of Rug         |
+| Midnight     | `#1B2033` |                | The Midnight room's background, in place of Hearth   |
+| Midnight Rug | `#2E3A5C` |                | The Midnight room's rug and bar, in place of Rug     |
+| Cocoa        | `#2A1E18` |                | The Cocoa room's background, in place of Hearth      |
+| Cocoa Rug    | `#4A3328` |                | The Cocoa room's rug and bar, in place of Rug        |
 
 ## Typography
 
@@ -61,10 +67,20 @@ Fredoka, through the `fredoka` class: soft, round and warm for a cozy party, and
 
 ## Components
 
+### Home and lobby
+
+- The game opens on its own home page (mockup A, Gift Tags, picked by Alex): a wrapped gift, Elephant Roulette in 32px, "Bring a gift, open one, steal a better one." in `ash`, then Create Game (main button, stretching) and How to Play (quiet, in `rug`). Under it, Join a Game with how many are open, and each lobby as a paper gift tag in `eggnog`: a pointed end with a hole, the name and price in `hearth`, a theme stamp (Sports `spruce`, Art `cranberry`, Travel `icicle`, Anything Goes `tinsel`, Other `rug`), and the cats already in drawn small, with cat outlines for open seats. Tags hang a degree crooked, alternating, and straighten on hover or focus. The lobbies are demos for now, and joining one makes you its host.
+- The lobby: ‹ All Games, then the game's own tag (theme stamp, who hosts, its name in 28px, what to bring and what it's worth, and How to Play), Cats Here (each in a `rug` tile with its cat; the host outlined in `tinsel` with Host; Make Host on the others while you host; a dashed tile for the seats bots will fill), Game Settings in a `rug` panel, then Leave and Next: Your Gift.
+- Game Settings: Theme (Anything Goes, Sports, Art, Travel or Other, which opens a Your Theme field), Price (a `tinsel` slider from $5 to $100 in $5 steps beside a $ text box; either moves the other; the text box takes any whole dollar amount up to $999) with Budget ±$5 and the range under it, Cats at the Table (a − and + stepper, 4 to 10, never fewer than the cats already in) with "Current game 4 to 10 players. Bots fill empty seats.", Trading After the Last Swap (the menu's switch), and Room Color (four little rugs on their own backgrounds). While a bot hosts, the panel dims and locks, with Be the Host to take it back.
+- The room color applies from the lobby on: the page, the rug, the bar and every panel that uses `hearth` and `rug` take the room's pair (Plum is Hearth and Rug).
+- How to Play is the menu's panel with the six rules numbered on `eggnog` tiles, and Got It.
+- Setup's bottom row has Back (to the lobby), the hint (what you're bringing, the theme and what gifts are worth), and Start.
+
 ### Circle
 
 - The game has the whole screen: no site header.
-- A square stage, as big as the space allows, with the rug as a circle inside it. Seven seats sit evenly around it, with you at the bottom. The wrapped gifts sit in two rows in the middle.
+- A square stage, as big as the space allows, with the rug as a circle inside it. The host's 4 to 10 seats sit evenly around it, with you at the bottom. The wrapped gifts sit in the middle: one row for 4, two for 5 to 8, three for 9 and 10. The pixel art is 0.6% of the stage a pixel up to 7 cats, 0.56% for 8 and 0.52% for 9 and 10, so every gift still fits; gift names while trading are at most 1.1 stage widths shared among the seats. The card fan spreads at most 36% of the stage wide, its end cards always tilting 21° and dipping 4.5%.
+- Gifts in the middle (a leaver's, or left over once everyone has one) sit at their spot in the pile, opened. On a turn they can be taken like a steal; while trading, tapping one swaps yours for it straight away.
 - Each cat's number tile shows its place in the turn order.
 - The cats sit on the rug's edge, 41% from the middle (`SEAT_RADIUS`), and each holds its gift just in front of it, inside the circle around the pile, 27.5% from the middle (`HELD_RADIUS`). The pixel art is 0.6% of the stage a pixel so every gift fits there clear of the cats, each other and the pile, and the gift buttons' padding is a pixel of the art, so phones keep the same fit.
 - Each cat's name sits on the outside of the cat (below it, or above it for the cats across the top). A tile on its outer top corner, mostly above its head (`--er-tile-lift`, 0.65 of the tile, or 0.45 on phones, where its 12px text is big for the stage and would touch the gift in front), shows its number; once trading starts, it shows its trade status instead (🤝 open, 👍 done, nothing otherwise), and at the end it's gone. The top cats' names sit above the tile.
@@ -102,7 +118,7 @@ Fredoka, through the `fredoka` class: soft, round and warm for a cozy party, and
 - Instructions (whenever it's on you: grab a card, rock paper scissors, your turn, the final swap, trading time, plus Waiting for your turn… while other cats take theirs, until you've opened a gift, since then no turn is coming unless yours is stolen or you get the final swap) sit at the top of the page in `eggnog`, centered, with room for three lines (two, and a countdown under them; on phones 14px with room for five, since they wrap more and an offer adds a row of buttons) and one more while trading, when the circle shrinks a little to make room, clear of the menu button on both sides. They fade out over `duration-fade` once you've done what they asked, staying in place while they fade.
 - Everything else (whose turn it is, who's throwing) and the game's history, trade offers, turn-downs and cats finishing trading included, sit in a feed in the bottom right: plain `ash` text with no box, newest first. Three lines show; older ones slide down and fade out where they meet the bar. Hovering or focusing the feed scrolls back through the whole game; touch screens can always swipe it.
 - Tapping the feed opens the history up big over the table (below the menu button), at 16px with a History title and a Minimize button that puts it back. While it's open, a countdown that's running shows in its top corner, red and pulsing from 10 seconds like the others.
-- At the end, once the last gift has landed, the prize has popped up and the gifts have shaken, a box comes up over the dimmed table (the menu's panel): what you went home with at 6px a pixel, Game Over!, You went home with the (linked name)!, then Play Again and Back to Home (the site's home for now; the game's own home once it has one). It takes focus once it's up.
+- At the end, once the last gift has landed, the prize has popped up and the gifts have shaken, a box comes up over the dimmed table (the menu's panel): what you went home with at 6px a pixel, Game Over!, You went home with the (linked name)!, then Play Again (back to your cat and gift, in the same room) and Back to Home (the game's home page). It takes focus once it's up.
 - During the game the circle sits between the two, with room for two lines of instructions above (`--er-prompt-height`) and three lines of feed below (`--er-feed-height`).
 - Hovering or focusing an emote shows its name over it, including Nudge your gift, even while it's off. Not on touch screens, where a tap would leave it stuck.
 - Before Start, the bottom of the setup panel has the hint (what you're bringing, or that the link needs fixing) and Start beside it.
@@ -110,7 +126,7 @@ Fredoka, through the `fredoka` class: soft, round and warm for a cozy party, and
 ### Menu
 
 - A ☰ button in the top right corner once the game is on (40px, 36px on phones, in `hearth` with a faint border). It opens a small `rug` panel over the dimmed page with four buttons: Resume (the main button), then History Log, Settings and Exit (quiet). The game keeps going while it's open.
-- History Log opens the big history. Settings has a Mute History Feed switch (a `spruce` track when on), kept between visits, which hides the feed in the corner; the History Log still has everything. Exit asks Leave the Game? (The others will carry on without you.) with Stay and Leave; Leave goes back to the setup.
+- History Log opens the big history. Settings has a Mute History Feed switch (a `spruce` track when on), kept between visits, which hides the feed in the corner; the History Log still has everything. Exit asks Leave the Game? (The others will carry on without you.) with Stay and Leave; Leave goes to the game's home page.
 
 ### Emotes
 
@@ -125,6 +141,7 @@ Fredoka, through the `fredoka` class: soft, round and warm for a cozy party, and
 
 ## Changelog
 
+- **December 3, 2026 · v0.19:** A home page with demo lobbies as gift tags, a lobby with the host's settings (theme with Other, price, 4 to 10 cats, trading, room color), How to Play, room colors Pine, Midnight and Cocoa, tables of 4 to 10, and gifts in the middle when someone leaves.
 - **December 3, 2026 · v0.18:** Ribbon colors, long-haired cats, a ☰ menu (history log, settings, exit), a big history, no site header, Start in the setup panel with a gift always picked, an end-of-game box, centered emotes, tap-to-see gifts on touch screens, arcing gift travel, a Trading Time! banner, a setup panel that fits small phones, and centered phone controls.
 - **December 1, 2026 · v0.17:** Gift reveals in the middle, a last-trader countdown, raised corner tiles that go at the end, trade-time hover text and offer counts.
 - **December 1, 2026 · v0.16:** Tiles back in the cats' corners, bigger named gifts while trading, offers at the top, hover text on gifts, and periods on instructions.

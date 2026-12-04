@@ -1,8 +1,10 @@
 # Elephant Roulette
 
-A white elephant gift swap: seven pixel cats in a circle, a pile of wrapped gifts in
-the middle. A proof of concept: you play against six bots, who bring dummy gifts. It's
-unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
+A white elephant gift swap: 4 to 10 pixel cats in a circle, a pile of wrapped gifts in
+the middle. A proof of concept: you play against bots, who bring dummy gifts. It opens on
+its own home page (Create Game, or join a demo lobby), then a lobby where the host sets
+the game up, then your cat and gift, then the game. It's unlisted: not linked from the
+site's home page, and `noindex` (in `page.tsx`).
 
 - `game.ts`: the rules as a pure reducer (`legalActions`, `applyAction`). No timers or
   UI, so a server can run the same code when real players join.
@@ -17,10 +19,28 @@ unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
   will later come from other players.
 - `sprites.tsx`: pixel art drawn in code as grids of characters (cats, wrapped boxes,
   the items). Its colors are artwork, outside the palette.
-- `ElephantRoulette.tsx`: the page. Seats sit on a circle with CSS `cos()`/`sin()`
-  (`.er-seat` in `globals.css`), all sized from the square stage.
+- `rooms.ts`: the host's settings (`RoomSettings`: theme, or Other with the host's own,
+  price, cats, trading, room color) with their cleaners, and the demo lobbies.
+- `Lobby.tsx`: the home page, the lobby with its settings panel, and How to Play.
+- `ElephantRoulette.tsx`: the page and the game. `Game.stage` is where you are (`home`,
+  `lobby`, `setup`, `drawing`, `playing`) and `Game.room` the game's room. Seats sit on a
+  circle with CSS `cos()`/`sin()` (`.er-seat` in `globals.css`), all sized from the square
+  stage.
 
 ## Rules
+
+- Demo lobbies are bots; joining one, or creating a game, makes you the host. The host
+  sets the theme (a guide for what to bring), the price (gifts worth it ±$5), 4 to 10
+  cats (bots fill empty seats, and the cats already in keep theirs), trading on or off,
+  and the room color. Make Host hands it to a cat in the lobby, which locks the settings
+  for you until you take it back (Be the Host); online, that's where it will matter.
+- A player can leave at any time (`leave` in `game.ts`; offline, only you do, through
+  Exit, so only the sim plays it). The game goes on: their turn passes on, and their
+  gift stays, wrapped in the pile or opened in the middle (`holder` null). On a turn, a
+  gift in the middle can be taken like a steal from nobody (it doesn't count as a steal
+  or send anyone a turn). Once every player still in has a gift, any gift still wrapped
+  opens in the middle. In the trade phase, anyone can swap their gift for one in the
+  middle straight away (`swapMiddle`), no answer needed; with trading off they stay.
 
 - Before Start, you set up your cat and name and the gift you bring (all kept between
   visits). The bots bring dummy gifts in random boxes, each in a wrapping nobody else has.
@@ -64,7 +84,9 @@ unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
 
 - **Run it:** `npm run dev`, then `/elephant-roulette`. After changing the rules
   (`game.ts`, `draw.ts`, `bots.ts`), run `npm run sim:elephant-roulette`: 2,000 bot-only
-  games that throw on a stalled draw, an illegal move, a loop, or a bad ending.
+  games of 4 to 10 cats, some leaving partway, that throw on a stalled draw, an illegal
+  move, a loop, or a bad ending (a cat still in without one gift, or leftovers that
+  don't match the leavers).
 - **The page's clocks:** rules take time as `at`, but for now the page runs the
   countdowns (`useCountdown` for slow turns and quiet trading; the throw limit and the
   deal ticks in effects). Online, the server should own them (issue #81).
@@ -82,8 +104,9 @@ unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
   feed. An offer to you rides in the prompt as `prompt.offer`. The gift reveal (`step` 0
   wrapped, 1 open, 2 gone) is derived from the log, keyed by its index.
 - **Layout:** everything is a percent of the square stage. `SEAT_RADIUS` 41,
-  `HELD_RADIUS` 27.5, `TRADE_RADIUS` 24, the pile rows, and `--er-px` (0.6% of the stage,
-  0.75% while trading) were measured together so no gift touches a cat, a name, a tile,
+  `HELD_RADIUS` 27.5, `TRADE_RADIUS` 24, `pileRows()`, and `--er-px` (`pixelRatio()`:
+  0.6% of the stage up to 7 cats, 0.56% for 8, 0.52% for 9 and 10; a quarter more while
+  trading) were measured together, for every table size from 4 to 10, so no gift touches a cat, a name, a tile,
   another gift or the pile, on desktop and phone. Change one and measure again: boxes
   from each gift's `style.left/top` plus `offsetWidth/Height`, not
   `getBoundingClientRect` (the in-app browser leaves transitions where they start).
@@ -115,6 +138,6 @@ unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
 
 ## Not done yet
 
-- Online play with friends (Cloudflare Durable Objects; issue #81), and a host who picks
-  the settings (trading on or off is already `GameSettings.trading`).
+- Online play with friends (Cloudflare Durable Objects; issue #81): real lobbies in
+  place of the demo ones, and leaving, hosting and Make Host between real players.
 - Emotes are emoji, to be redrawn as pixel art.

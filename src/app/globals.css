@@ -1024,6 +1024,35 @@ body:has(.er-page) {
   background: var(--color-hearth);
 }
 
+/* The room colors the host picks: the background and the rug (and the bar, which is
+   rug colored) swap for the room's own. Plum is the palette's own Hearth and Rug */
+body:has(.er-page[data-room='pine']) {
+  background: var(--color-pine);
+}
+
+body:has(.er-page[data-room='midnight']) {
+  background: var(--color-midnight);
+}
+
+body:has(.er-page[data-room='cocoa']) {
+  background: var(--color-cocoa);
+}
+
+.er-page[data-room='pine'] {
+  --color-hearth: var(--color-pine);
+  --color-rug: var(--color-pine-rug);
+}
+
+.er-page[data-room='midnight'] {
+  --color-hearth: var(--color-midnight);
+  --color-rug: var(--color-midnight-rug);
+}
+
+.er-page[data-room='cocoa'] {
+  --color-hearth: var(--color-cocoa);
+  --color-rug: var(--color-cocoa-rug);
+}
+
 .er-page {
   /* The feed shows three lines of 14px text at 1.5 line height */
   --er-feed-height: calc(14px * 1.5 * 3);
@@ -1078,8 +1107,9 @@ body:has(.er-page) {
 
   /* One pixel of the pixel art. Sprites are as many of these wide as their grid, so a
      16-pixel cat is about 10% of the stage and bigger boxes draw bigger. Sized so every
-     held gift fits inside the circle of cats, clear of them and of the pile */
-  --er-px: calc(var(--er-stage) * 0.006);
+     held gift fits inside the circle of cats, clear of them and of the pile. The page
+     sets the share (`--er-px-ratio`) smaller for big tables, and `--er-seats` */
+  --er-px: calc(var(--er-stage) * var(--er-px-ratio, 0.006));
   --er-text: clamp(12px, calc(var(--er-stage) * 0.03), 20px);
 
   /* A seat's corner tile: its text, padding and border, and how much of it sits above
@@ -1497,7 +1527,7 @@ body:has(.er-page) {
 /* While trading, the pile is gone, so the gifts draw bigger (the first draft's pixel
    size), each with its name under it. They grow back down when the game ends */
 :where(.er-stage[data-trading]) .er-gift {
-  --er-px: calc(var(--er-stage) * 0.0075);
+  --er-px: calc(var(--er-stage) * var(--er-px-ratio, 0.006) * var(--er-trade-scale, 1.25));
 }
 
 .er-gift .er-sprite {
@@ -1505,7 +1535,8 @@ body:has(.er-page) {
 }
 
 .er-gift-name {
-  max-width: calc(var(--er-stage) * 0.16);
+  /* A seventh of the way round for seven cats, a little more for fewer */
+  max-width: calc(var(--er-stage) * 1.1 / var(--er-seats, 7));
   margin-top: var(--spacing-1);
   font-size: calc(var(--er-text) * 0.8);
   line-height: 1.1;
@@ -1613,6 +1644,7 @@ body:has(.er-page) {
 }
 
 .er-gift-art {
+  position: relative;
   display: grid;
   place-items: end center;
   transform-origin: bottom center;
@@ -1647,6 +1679,12 @@ body:has(.er-page) {
 
 /* An opened gift rides to its cat still wrapped, then pops open */
 .er-unwrap-out {
+  /* Out of the layout once it's opened, so an opened gift is the size of what's inside
+     it, not of the box it came in (a tall box would reach its cat) */
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
   animation: er-unwrap-out var(--duration-unwrap) both;
 }
 
@@ -1732,6 +1770,548 @@ body:has(.er-page) {
 
 .er-gift[data-frozen] .er-steals > span {
   background: var(--color-icicle);
+}
+
+/* The home page and the lobby: a column that scrolls, on the room's background */
+.er-screen {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.er-screen-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  width: min(100%, 34rem);
+  margin: 0 auto;
+  padding: var(--spacing-4);
+  padding-bottom: calc(var(--spacing-5) + env(safe-area-inset-bottom));
+}
+
+.er-quiet {
+  color: var(--color-ash);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.er-section-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* A button that reads as a link: Make Host, Be the Host */
+.er-link-button {
+  padding: var(--spacing-1);
+  border: none;
+  background: none;
+  color: var(--color-tinsel);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.er-link-button:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+.er-back {
+  align-self: flex-start;
+  padding: var(--spacing-1) 0;
+  border: none;
+  background: none;
+  color: var(--color-tinsel);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.er-back:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+/* Home: a wrapped gift, the name, and the two ways in */
+.er-home-head {
+  --er-px: 5px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-5) 0 var(--spacing-4);
+}
+
+.er-home-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.er-home-line {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 16px;
+  text-align: center;
+}
+
+.er-home-actions {
+  display: flex;
+  gap: var(--spacing-3);
+  width: 100%;
+  margin-top: var(--spacing-4);
+}
+
+.er-join {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.er-join-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.er-tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each lobby is a paper gift tag, hanging a little crooked: a pointed end with a hole,
+   its name and price, its theme stamp and the cats already in (outlines for the seats
+   still open) */
+.er-lobby-tag {
+  display: flex;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-hearth);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  rotate: -1deg;
+  transition: rotate var(--duration-fade) var(--ease-travel);
+}
+
+.er-lobby-tag[data-tilt='right'] {
+  rotate: 0.8deg;
+}
+
+.er-lobby-tag:hover,
+.er-lobby-tag:focus-visible {
+  rotate: 0deg;
+}
+
+.er-lobby-tag:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 4px;
+}
+
+.er-tag-hole {
+  position: relative;
+  flex: none;
+  width: 24px;
+  background: var(--color-eggnog);
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+
+.er-tag-hole::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-hearth);
+  translate: 0 -50%;
+}
+
+.er-tag-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-width: 0;
+  padding: var(--spacing-3) var(--spacing-4) var(--spacing-3) var(--spacing-2);
+  background: var(--color-eggnog);
+}
+
+.er-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.er-tag-name,
+.er-tag-price {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.er-tag-seats {
+  --er-px: 1.25px;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+}
+
+.er-seat-empty {
+  width: 20px;
+  height: 18px;
+  fill: none;
+  stroke: var(--color-ash);
+  stroke-width: 0.8;
+}
+
+/* A theme's stamp, in its own color */
+.er-stamp {
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-tinsel);
+  color: var(--color-hearth);
+  font-size: 14px;
+}
+
+.er-stamp[data-theme='sports'] {
+  background: var(--color-spruce);
+  color: var(--color-eggnog);
+}
+
+.er-stamp[data-theme='art'] {
+  background: var(--color-cranberry);
+  color: var(--color-eggnog);
+}
+
+.er-stamp[data-theme='travel'] {
+  background: var(--color-icicle);
+}
+
+.er-stamp[data-theme='other'] {
+  background: var(--color-rug);
+  color: var(--color-eggnog);
+}
+
+/* The lobby: the game's own tag, the cats who are in, the settings, then on */
+.er-invite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+  background: var(--color-eggnog);
+  color: var(--color-hearth);
+  rotate: -0.6deg;
+}
+
+.er-invite-host {
+  font-size: 14px;
+}
+
+.er-invite-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.er-invite-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.er-invite-help {
+  align-self: flex-start;
+  border-color: var(--color-hearth);
+  background: transparent;
+  color: var(--color-hearth);
+  font-weight: 600;
+}
+
+.er-here {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.er-here-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.er-here-cat {
+  --er-px: 1.5px;
+
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  min-width: 0;
+  padding: var(--spacing-3);
+  border: 2px solid transparent;
+  background: var(--color-rug);
+}
+
+.er-here-cat[data-host] {
+  border-color: var(--color-tinsel);
+}
+
+.er-here-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.er-here-badge {
+  color: var(--color-tinsel);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.er-here-bots {
+  justify-content: center;
+  border: 2px dashed color-mix(in srgb, var(--color-eggnog) 25%, transparent);
+  background: none;
+  color: var(--color-ash);
+  font-size: 14px;
+}
+
+/* Side by side where there's room, so names aren't cut short */
+@media (width >= 30rem) {
+  .er-here-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The host's settings: theme, price, cats, trading and the room's color */
+.er-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding: var(--spacing-4);
+  background: var(--color-rug);
+}
+
+.er-settings-note {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 14px;
+}
+
+.er-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.er-settings-body:disabled {
+  opacity: 0.6;
+}
+
+.er-settings-hint {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 14px;
+}
+
+.er-price {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.er-range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-tinsel);
+}
+
+.er-price-box {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 25%, transparent);
+  background: var(--color-hearth);
+  color: var(--color-ash);
+}
+
+.er-price-box:focus-within {
+  border-color: var(--color-tinsel);
+}
+
+/* 16px, so iPhones don't zoom in on it */
+.er-price-input {
+  width: 3ch;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-eggnog);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.er-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.er-stepper-button {
+  width: 44px;
+  height: 44px;
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 25%, transparent);
+  background: var(--color-hearth);
+  color: var(--color-eggnog);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.er-stepper-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.er-stepper-button:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+.er-stepper-count {
+  min-width: 2ch;
+  font-size: 24px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Each room color as a little rug on its own background */
+.er-rooms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-3);
+}
+
+.er-room {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) var(--spacing-2);
+  border: 2px solid transparent;
+  background: var(--color-hearth);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.er-room:has(input:checked) {
+  border-color: var(--color-tinsel);
+  color: var(--color-tinsel);
+}
+
+.er-room:has(input:focus-visible) {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+.er-room-rug {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-rug);
+}
+
+.er-room[data-room='pine'] {
+  background: var(--color-pine);
+}
+
+.er-room[data-room='pine'] .er-room-rug {
+  background: var(--color-pine-rug);
+}
+
+.er-room[data-room='midnight'] {
+  background: var(--color-midnight);
+}
+
+.er-room[data-room='midnight'] .er-room-rug {
+  background: var(--color-midnight-rug);
+}
+
+.er-room[data-room='cocoa'] {
+  background: var(--color-cocoa);
+}
+
+.er-room[data-room='cocoa'] .er-room-rug {
+  background: var(--color-cocoa-rug);
+}
+
+.er-room-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.er-lobby-actions {
+  display: flex;
+  gap: var(--spacing-3);
+}
+
+/* How to Play: the rules, numbered */
+.er-rules {
+  width: min(100%, 26rem);
+  max-height: calc(100dvh - var(--spacing-5));
+  overflow-y: auto;
+}
+
+.er-rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: 0 0 var(--spacing-3);
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.er-rules-list > li {
+  display: flex;
+  gap: var(--spacing-3);
+}
+
+.er-rules-number {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--color-eggnog);
+  color: var(--color-hearth);
+  font-weight: 600;
 }
 
 /* Picking what you bring, over the circle before the game starts */
@@ -2135,6 +2715,12 @@ body:has(.er-page) {
   border: 2px solid var(--color-hearth);
 }
 
+/* In the lobby's settings, the choices sit on the panel's rug, so they take the
+   background's color */
+.er-settings .er-option {
+  background: var(--color-hearth);
+}
+
 .er-option:hover {
   border-color: color-mix(in srgb, var(--color-tinsel) 50%, transparent);
 }
@@ -2498,9 +3084,22 @@ body:has(.er-page) {
 }
 
 /* A second button beside the main one, quieter */
+
+/* A button that takes the room left in its row */
+.er-button.er-grow {
+  flex: 1;
+}
+
 .er-button-quiet {
   border-bottom-color: color-mix(in srgb, var(--color-hearth) 60%, black);
   background: var(--color-hearth);
+}
+
+/* On the home page and lobby the quiet buttons sit on the background, so they take
+   the rug's color to stand out */
+.er-screen .er-button-quiet {
+  border-bottom-color: color-mix(in srgb, var(--color-rug) 60%, black);
+  background: var(--color-rug);
 }
 
 /* Start waits for a pick */

@@ -9,6 +9,12 @@
   --color-cranberry: #D6455D;
   --color-spruce: #3E9E6E;
   --color-icicle: #8FD3F4;
+  --color-pine: #1E2A24;
+  --color-pine-rug: #2F4A3C;
+  --color-midnight: #1B2033;
+  --color-midnight-rug: #2E3A5C;
+  --color-cocoa: #2A1E18;
+  --color-cocoa-rug: #4A3328;
   --ease-travel: cubic-bezier(0.45, 0, 0.25, 1);
 }
 
