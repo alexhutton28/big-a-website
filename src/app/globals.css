@@ -1820,6 +1820,9 @@ body:has(.er-page[data-room='cocoa']) {
 
 /* The home page and the lobby: a column that scrolls, on the room's background */
 .er-screen {
+  /* How far a gift tag's pointed end reaches before its body starts */
+  --er-tag-point: 24px;
+
   min-height: 0;
   overflow-y: auto;
 }
@@ -2030,6 +2033,9 @@ body:has(.er-page[data-room='cocoa']) {
   display: flex;
   gap: var(--spacing-3);
   width: 100%;
+
+  /* Starts where the tags' bodies do, past their pointed ends */
+  padding-left: var(--er-tag-point);
   margin-top: var(--spacing-4);
 }
 
@@ -2040,6 +2046,8 @@ body:has(.er-page[data-room='cocoa']) {
 }
 
 .er-join-head {
+  /* Lined up with the tags' bodies, past their pointed ends */
+  padding-left: var(--er-tag-point);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -2089,7 +2097,7 @@ body:has(.er-page[data-room='cocoa']) {
 .er-tag-hole {
   position: relative;
   flex: none;
-  width: 24px;
+  width: var(--er-tag-point);
   background: var(--color-eggnog);
   clip-path: polygon(100% 0, 100% 100%, 0 50%);
 }
@@ -2098,7 +2106,7 @@ body:has(.er-page[data-room='cocoa']) {
   content: '';
   position: absolute;
   top: 50%;
-  left: 12px;
+  left: calc(var(--er-tag-point) / 2);
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -2470,8 +2478,9 @@ body:has(.er-page[data-room='cocoa']) {
   animation: er-fade-in var(--duration-fade) ease both;
 }
 
-/* How to Play: the rules, numbered */
-.er-rules {
+/* How to Play: the rules, numbered, in a box wider than the menu's others so they read
+   in longer lines */
+.er-menu.er-rules {
   width: min(100%, 26rem);
   max-height: calc(100dvh - var(--spacing-5));
   overflow-y: auto;
