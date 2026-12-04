@@ -138,7 +138,6 @@ export function LobbyScreen({
   onHost,
   onLeave,
   onNext,
-  onHelp,
 }: {
   name: string;
   settings: RoomSettings;
@@ -152,7 +151,6 @@ export function LobbyScreen({
   onHost: (host: string | null) => void;
   onLeave: () => void;
   onNext: () => void;
-  onHelp: () => void;
 }) {
   const youHost = host === null;
   const size = tableSize(settings, here);
@@ -181,9 +179,6 @@ export function LobbyScreen({
             Everyone brings a wrapped gift. Take turns opening one or stealing someone else&rsquo;s.
             Theme: {themeName(settings)}, worth {budget(settings.price)}.
           </p>
-          <button type="button" className="er-small-button er-invite-help" onClick={onHelp}>
-            How to Play
-          </button>
         </section>
 
         <section className="er-here" aria-labelledby="er-here-title">

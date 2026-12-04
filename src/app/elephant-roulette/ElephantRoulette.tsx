@@ -133,6 +133,8 @@ const BOT_TRADE_MS = 1600;
     goes to its cat. */
 const UNWRAP_WAIT_MS = 2000;
 const REVEAL_SHOW_MS = 1400;
+/** How long the note that a gift is locked stays up. */
+const NOTICE_MS = 3000;
 /** Where the picked gift stands while it's shown: just below the middle, since it grows
     upward from its bottom. */
 const REVEAL_Y = 60;
@@ -848,6 +850,23 @@ export default function ElephantRoulette() {
     return '?';
   };
 
+  // A frozen gift can't be taken: tapping one on your turn says so, for a moment
+  const [notice, setNotice] = useState<number | null>(null);
+  const showLocked = () => {
+    const key = Date.now();
+    setNotice(key);
+    later(() => setNotice((n) => (n === key ? null : n)), NOTICE_MS);
+  };
+  const lockedFor = (gift: Gift) =>
+    yourTurn &&
+    !revealing &&
+    !landing &&
+    (state.phase === 'main' || state.phase === 'final') &&
+    gift.opened &&
+    gift.holder !== null &&
+    gift.holder !== YOU &&
+    isFrozen(gift);
+
   /** In the trade phase, what clicking a gift does: offer yours for it, or swap yours
       for it straight away when it's in the middle (a leaver's), with nobody to ask. */
   const offerFor = (gift: Gift) => {
@@ -1055,7 +1074,6 @@ export default function ElephantRoulette() {
           onHost={(host) => setRoom({ ...room, host })}
           onLeave={goHome}
           onNext={() => setGame((g) => ({ ...g, stage: 'setup' }))}
-          onHelp={() => setHelp(true)}
         />
       )}
 
@@ -1207,6 +1225,7 @@ export default function ElephantRoulette() {
                     touch={touch}
                     peeked={peeked === gift.id}
                     onPeek={() => setPeek(peeked === gift.id ? null : { gift: gift.id, moves })}
+                    onLocked={lockedFor(gift) ? showLocked : undefined}
                     reveal={
                       gift.id === revealGift
                         ? {
@@ -1279,6 +1298,15 @@ export default function ElephantRoulette() {
                 </OfferLine>
               ) : (
                 (prompt ?? lastPrompt)?.text
+              )}
+              {/* Tapping a frozen gift on your turn says why it can't be taken */}
+              {notice !== null && prompt && (
+                <>
+                  <br />
+                  <span key={notice} className="er-notice">
+                    This gift has reached max steals and is locked.
+                  </span>
+                </>
               )}
             </p>
 
@@ -1736,6 +1764,7 @@ function GiftButton({
   touch,
   peeked,
   onPeek,
+  onLocked,
   reveal,
 }: {
   gift: Gift;
@@ -1756,6 +1785,8 @@ function GiftButton({
   touch: boolean;
   peeked: boolean;
   onPeek: () => void;
+  /** On your turn, a frozen gift someone holds: tapping it says why it can't be taken. */
+  onLocked: (() => void) | undefined;
   /** This gift was just picked and is shown big in the middle, wrapped until it's
       tapped (or opens itself). */
   reveal: { unwrapped: boolean; onUnwrap: (() => void) | undefined } | undefined;
@@ -1847,8 +1878,8 @@ function GiftButton({
       className="er-gift"
       style={{ left: pct(point.x), top: pct(point.y) }}
       // On touch screens every gift can be tapped, to see what it is
-      disabled={!touch && !action && !offer && !reveal?.onUnwrap}
-      aria-disabled={touch && !action && !offer && !reveal?.onUnwrap ? true : undefined}
+      disabled={!touch && !action && !offer && !reveal?.onUnwrap && !onLocked}
+      aria-disabled={!action && !offer && !reveal?.onUnwrap ? true : undefined}
       data-can={action || offer || reveal?.onUnwrap ? '' : undefined}
       data-peek={peeked ? '' : undefined}
       data-reveal={reveal ? '' : undefined}
@@ -1860,12 +1891,18 @@ function GiftButton({
       onClick={() => {
         // Unwrapping is one tap; anything else on a touch screen says what it is first
         if (reveal?.onUnwrap) return reveal.onUnwrap();
+        if (onLocked) {
+          onLocked();
+          if (touch && !peeked) onPeek();
+          return;
+        }
         if (touch && (!peeked || (!offer && !action))) return onPeek();
         if (offer) offer.onOffer();
         else if (action) onAct(action);
       }}
       aria-label={`${label}, from ${from}`}
-      data-tip={tip}
+      // Opened in the middle, its name is already under it
+      data-tip={reveal && open ? undefined : tip}
     >
       <span className="er-gift-art">
         <WrappedGift
@@ -2050,10 +2087,31 @@ function drawGuidance(
           Waiting for {listNames(rivals)} to throw…{clock}
         </>
       );
+    // A throw still showing from this duel means the last round didn't settle it (a new
+    // duel starts with none showing): say so plainly, or it looks like nothing happened
+    const last = draw.shown[YOU];
+    const allSame = !!last && duel.players.every((p) => draw.shown[p] === last);
     return {
       prompt: {
         key: `duel-${duel.card}-${draw.round}`,
-        text: (
+        text: last ? (
+          <>
+            <span className="er-tie">
+              {allSame
+                ? `It’s a tie! You ${duel.players.length === 2 ? 'both' : 'all'} threw ${THROW_ART[last].label.toLowerCase()}.`
+                : 'Still tied!'}
+            </span>{' '}
+            Throw again for card {draw.numbers[duel.card]}.
+            {throwLeft !== null && (
+              <>
+                <br />
+                <span className="er-turn-clock">
+                  Throw within <Seconds left={throwLeft} />
+                </span>
+              </>
+            )}
+          </>
+        ) : (
           <>
             {listNames(['You', ...rivals])} grabbed card {draw.numbers[duel.card]} at the same time.
             Rock, paper, scissors!
@@ -2318,12 +2376,16 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
         <div className="er-gift-main">
           <div className="er-cat-preview er-gift-preview">
             <span className="er-gift-preview-art">
-              <WrappedGift
-                wrap={draft.wrap}
-                ribbon={draft.ribbon}
-                shape={draft.shape}
-                className="er-sprite"
-              />
+              {/* A frame the size of the biggest box, so changing boxes doesn't move
+                  anything around it */}
+              <span className="er-gift-preview-box">
+                <WrappedGift
+                  wrap={draft.wrap}
+                  ribbon={draft.ribbon}
+                  shape={draft.shape}
+                  className="er-sprite"
+                />
+              </span>
               <GiftItemSprite sprite={draft.icon} className="er-sprite" />
             </span>
             <span className="er-cat-preview-name er-gift-preview-name">{giftNameOf(draft)}</span>

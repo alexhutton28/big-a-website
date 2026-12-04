@@ -1665,6 +1665,12 @@ body:has(.er-page[data-room='cocoa']) {
   z-index: 3;
 }
 
+/* No pop-up where there's nothing to say: the gift opened in the middle has its name
+   under it */
+.er-gift:not([data-tip])::after {
+  display: none;
+}
+
 /* Touch screens: a gift says what it is only when tapped (a tap leaves it hovered and
    focused, so those don't count there), and names don't sit under the gifts */
 @media (hover: none) {
@@ -1933,17 +1939,18 @@ body:has(.er-page[data-room='cocoa']) {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  rotate: -1deg;
   transition: rotate var(--duration-fade) var(--ease-travel);
 }
 
-.er-lobby-tag[data-tilt='right'] {
-  rotate: 0.8deg;
-}
-
+/* Straight at rest; hovering tips a tag, every other one the other way */
 .er-lobby-tag:hover,
 .er-lobby-tag:focus-visible {
-  rotate: 0deg;
+  rotate: -1deg;
+}
+
+.er-lobby-tag[data-tilt='right']:hover,
+.er-lobby-tag[data-tilt='right']:focus-visible {
+  rotate: 0.8deg;
 }
 
 .er-lobby-tag:focus-visible {
@@ -2046,7 +2053,6 @@ body:has(.er-page[data-room='cocoa']) {
   padding: var(--spacing-4);
   background: var(--color-eggnog);
   color: var(--color-hearth);
-  rotate: -0.6deg;
 }
 
 .er-invite-host {
@@ -2064,14 +2070,6 @@ body:has(.er-page[data-room='cocoa']) {
   margin: 0;
   font-size: 16px;
   line-height: 1.4;
-}
-
-.er-invite-help {
-  align-self: flex-start;
-  border-color: var(--color-hearth);
-  background: transparent;
-  color: var(--color-hearth);
-  font-weight: 600;
 }
 
 .er-here {
@@ -2549,6 +2547,15 @@ body:has(.er-page[data-room='cocoa']) {
   gap: var(--spacing-2);
 }
 
+/* The box stands in a frame as wide as the widest box (16 pixels, the long one) and as
+   tall as the tallest (15, the tall one), so the preview keeps its size */
+.er-gift-preview-box {
+  display: grid;
+  place-items: end center;
+  width: calc(var(--er-px) * 16);
+  height: calc(var(--er-px) * 15);
+}
+
 /* The gift: its preview and fields, then its icon, wrapping and box. Side by side when
    the panel is wide enough, so it all fits without scrolling */
 .er-gift-editor {
@@ -2934,6 +2941,39 @@ body:has(.er-page[data-room='cocoa']) {
     transform: scale(1.3);
     opacity: 0;
   }
+}
+
+/* A rock paper scissors tie, in tinsel with a pop, so it's clear to throw again */
+
+/* Tapping a frozen gift on your turn: why it can't be taken, in the frozen gifts' blue,
+   for a moment */
+.er-notice {
+  display: inline-block;
+  color: var(--color-icicle);
+  animation: er-notice 3s ease forwards;
+}
+
+@keyframes er-notice {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  10%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.er-tie {
+  display: inline-block;
+  color: var(--color-tinsel);
+  animation: er-pulse 1s ease-out;
 }
 
 /* A slow turn's countdown, under its instruction */
@@ -3502,6 +3542,7 @@ body:has(.er-page[data-room='cocoa']) {
   }
 
   .er-gift-name,
+  .er-tie,
   .er-draw-count,
   .er-seconds[data-urgent],
   .er-gift[data-won],
