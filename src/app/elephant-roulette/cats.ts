@@ -11,6 +11,8 @@ export type CatLook = {
   eyes: number;
   /** Index into `ACCESSORIES`. */
   accessory: number;
+  /** Index into `FURS`: short or long hair. */
+  fur: number;
 };
 
 /** Fur colors: the coat, the lighter muzzle and belly, and the darker stripes. */
@@ -36,13 +38,15 @@ export const EYES = [
 
 export const ACCESSORIES = ['None', 'Santa Hat', 'Bow', 'Scarf', 'Bell'];
 
+export const FURS = ['Short', 'Long'];
+
 export const NAME_MAX = 16;
 
 export type Profile = { name: string; look: CatLook };
 
 export const DEFAULT_PROFILE: Profile = {
   name: '',
-  look: { coat: 0, markings: 1, eyes: 0, accessory: 0 },
+  look: { coat: 0, markings: 1, eyes: 0, accessory: 0, fur: 0 },
 };
 
 /** Trims a name, folds runs of spaces, and caps its length. */
@@ -59,7 +63,10 @@ export function parseProfile(data: unknown): Profile | null {
   const { name, look } = data as Record<string, unknown>;
   if (typeof name !== 'string' || typeof look !== 'object' || look === null) return null;
   const { coat, markings, eyes, accessory } = look as Record<string, unknown>;
+  // Profiles saved before long hair have no fur: they're short-haired
+  const fur = (look as Record<string, unknown>).fur ?? 0;
   if (
+    !index(fur, FURS.length) ||
     !index(coat, COATS.length) ||
     !index(markings, MARKINGS.length) ||
     !index(eyes, EYES.length) ||
@@ -68,6 +75,6 @@ export function parseProfile(data: unknown): Profile | null {
     return null;
   return {
     name: cleanName(name),
-    look: { coat, markings, eyes, accessory } as CatLook,
+    look: { coat, markings, eyes, accessory, fur } as CatLook,
   };
 }

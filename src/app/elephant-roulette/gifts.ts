@@ -41,6 +41,11 @@ export const ICONS = GIFTS.map((g) => ({ sprite: g.sprite, label: g.name }));
 export const WRAP_SHAPES = 6;
 /** How many wrapping papers there are (`WRAPS` in sprites.tsx). */
 export const WRAP_COLORS = 7;
+/** How many ribbon colors there are (`RIBBONS` in sprites.tsx). */
+export const RIBBON_COLORS = 6;
+/** The ribbon each wrapping paper comes with, unless whoever brought it picks another:
+    an index into `RIBBONS`, by wrapping. */
+export const DEFAULT_RIBBONS = [0, 1, 2, 3, 4, 2, 5];
 
 /** How appealing bots find a gift a player brought: a real gift, better than most. */
 const BROUGHT_APPEAL = 8;
@@ -54,13 +59,21 @@ export type GiftDraft = {
   link: string;
   icon: string | null;
   wrap: number;
+  ribbon: number;
   shape: number;
 };
 
 /** What a player brings: the gift and the box it's wrapped in. */
-export type Bring = { item: GiftItem; wrap: number; shape: number };
+export type Bring = { item: GiftItem; wrap: number; ribbon: number; shape: number };
 
-export const DEFAULT_DRAFT: GiftDraft = { name: '', link: '', icon: null, wrap: 0, shape: 0 };
+export const DEFAULT_DRAFT: GiftDraft = {
+  name: '',
+  link: '',
+  icon: null,
+  wrap: 0,
+  ribbon: DEFAULT_RIBBONS[0],
+  shape: 0,
+};
 
 /** Folds runs of spaces and caps a gift's name. */
 export function cleanGiftName(name: string): string {
@@ -92,12 +105,16 @@ export function parseDraft(data: unknown): GiftDraft | null {
   const { name, link, icon, wrap, shape } = data as Record<string, unknown>;
   if (typeof name !== 'string' || typeof link !== 'string') return null;
   if (icon !== null && !ICONS.some((i) => i.sprite === icon)) return null;
-  if (!index(wrap, WRAP_COLORS) || !index(shape, WRAP_SHAPES)) return null;
+  // Drafts saved before ribbons could be picked have the wrapping's own ribbon
+  const ribbon = (data as Record<string, unknown>).ribbon ?? DEFAULT_RIBBONS[wrap as number];
+  if (!index(wrap, WRAP_COLORS) || !index(shape, WRAP_SHAPES) || !index(ribbon, RIBBON_COLORS))
+    return null;
   return {
     name: cleanGiftName(name),
     link: link.slice(0, GIFT_LINK_MAX),
     icon: icon as string | null,
     wrap: wrap as number,
+    ribbon: ribbon as number,
     shape: shape as number,
   };
 }
@@ -110,6 +127,7 @@ export function bringFrom(draft: GiftDraft): Bring | null {
   return {
     item: { name, appeal: BROUGHT_APPEAL, sprite: draft.icon, link },
     wrap: draft.wrap,
+    ribbon: draft.ribbon,
     shape: draft.shape,
   };
 }

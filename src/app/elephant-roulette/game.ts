@@ -4,7 +4,14 @@
 // players join.
 
 import type { CatLook } from './cats';
-import { type Bring, type GiftItem, GIFTS, WRAP_COLORS, WRAP_SHAPES } from './gifts';
+import {
+  type Bring,
+  type GiftItem,
+  DEFAULT_RIBBONS,
+  GIFTS,
+  WRAP_COLORS,
+  WRAP_SHAPES,
+} from './gifts';
 
 /** A gift is frozen (can't be stolen again) after this many steals. */
 export const MAX_STEALS = 3;
@@ -23,8 +30,10 @@ export type Gift = {
   id: GiftId;
   /** What's inside. */
   item: GiftItem;
-  /** Index into `WRAPS` in sprites.ts. */
+  /** Index into `WRAPS` in sprites.tsx. */
   wrap: number;
+  /** Index into `RIBBONS` in sprites.tsx. */
+  ribbon: number;
   /** Index into `SHAPES` in sprites.ts: the box's shape and size. */
   shape: number;
   broughtBy: PlayerId;
@@ -130,12 +139,17 @@ export function newGame(
     ),
     random
   );
-  const gifts: Gift[] = players.map((p, i) => {
-    const bring = brings[p.id] ?? {
+  const dummyBring = (): Bring => {
+    const wrap = wraps.pop() ?? Math.floor(random() * WRAP_COLORS);
+    return {
       item: dummies.pop()!,
-      wrap: wraps.pop() ?? Math.floor(random() * WRAP_COLORS),
+      wrap,
+      ribbon: DEFAULT_RIBBONS[wrap],
       shape: Math.floor(random() * WRAP_SHAPES),
     };
+  };
+  const gifts: Gift[] = players.map((p, i) => {
+    const bring = brings[p.id] ?? dummyBring();
     return {
       id: i,
       ...bring,

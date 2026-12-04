@@ -1031,8 +1031,12 @@ body:has(.er-page) {
   /* Instructions at the top run to two lines of 18px text at 1.4 line height */
   --er-prompt-height: calc(18px * 1.4 * 2 + var(--spacing-3));
 
-  /* The site header is 62px tall, plus the iPhone notch */
-  height: calc(100dvh - 62px - env(safe-area-inset-top));
+  /* The menu button in the top corner */
+  --er-menu-size: 40px;
+
+  /* The whole screen: there's no site header here. Clear of the iPhone notch */
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
   display: grid;
   grid-template-rows: 1fr auto;
   color: var(--color-eggnog);
@@ -1049,7 +1053,7 @@ body:has(.er-page) {
 
 /* During the game, the circle sits between the instructions and the feed rather than
    behind them */
-.er-stage-wrap:has(.er-feed) {
+.er-stage-wrap[data-game] {
   padding-top: var(--er-prompt-height);
   padding-bottom: var(--er-feed-height);
 }
@@ -1057,7 +1061,7 @@ body:has(.er-page) {
 /* The stage and the gift picker share the space, the picker on top. The instructions
    and the feed stay out of the grid: they sit in the padding above and below the
    circle, placed against the whole area rather than the circle's cell */
-.er-stage-wrap > :not(.er-prompt, .er-feed) {
+.er-stage-wrap > :not(.er-prompt, .er-feed, .er-menu-button) {
   grid-area: 1 / 1;
 }
 
@@ -1281,6 +1285,19 @@ body:has(.er-page) {
   }
 }
 
+/* Once the card is decided, the throw stays a moment so everyone sees how it went,
+   then fades */
+.er-throw[data-settled] {
+  animation: er-throw-gone var(--duration-fade) ease-in var(--duration-hold) forwards;
+}
+
+@keyframes er-throw-gone {
+  to {
+    opacity: 0;
+    scale: 0.6;
+  }
+}
+
 /* The cards for the turn order, fanned out over the middle of the rug. Each is a
    button that flips over: a patterned back, and a front with its number and the cats
    who picked it */
@@ -1432,7 +1449,8 @@ body:has(.er-page) {
   }
 }
 
-/* A gift sits with its bottom center on its point, and slides when it changes hands */
+/* A gift sits with its bottom center on its point. When it changes hands it jumps to
+   its new point and glides there along an arc (animated from ElephantRoulette.tsx) */
 .er-gift {
   position: absolute;
   z-index: 1;
@@ -1449,15 +1467,10 @@ body:has(.er-page) {
   font: inherit;
   cursor: default;
   transform: translate(-50%, -100%);
-  transition:
-    left var(--duration-travel) var(--ease-travel),
-    top var(--duration-travel) var(--ease-travel);
 }
 
 :where(.er-stage) .er-gift {
   transition:
-    left var(--duration-travel) var(--ease-travel),
-    top var(--duration-travel) var(--ease-travel),
     filter var(--duration-travel) var(--ease-travel),
     opacity var(--duration-travel) var(--ease-travel);
 }
@@ -1489,6 +1502,58 @@ body:has(.er-page) {
   font-size: calc(var(--er-text) * 0.8);
   line-height: 1.1;
   text-align: center;
+
+  /* Fading in as the gifts reach their trading spots */
+  animation: er-fade-in var(--duration-fade) ease calc(var(--duration-travel) * 0.6) both;
+}
+
+@keyframes er-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Trading Time! in the middle of the rug as the trade phase starts, then gone */
+.er-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 4;
+  margin: 0;
+  color: var(--color-tinsel);
+  font-size: calc(var(--er-stage) * 0.07);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 calc(var(--er-stage) * 0.006) 0 var(--color-hearth);
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: er-banner var(--duration-banner) ease forwards;
+}
+
+@keyframes er-banner {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+
+  15% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+
+  25% {
+    transform: scale(1);
+  }
+
+  75% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1.05);
+    opacity: 0;
+  }
 }
 
 /* Hovering or focusing a gift says who brought it, and what it is once it's open */
@@ -1497,12 +1562,16 @@ body:has(.er-page) {
   position: absolute;
   bottom: calc(100% + var(--spacing-1));
   left: 50%;
+
+  /* Wraps rather than running off the side for a gift near the edge */
+  width: max-content;
+  max-width: calc(var(--er-stage) * 0.4);
   padding: var(--spacing-1) var(--spacing-2);
   border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
   background: var(--color-hearth);
   color: var(--color-eggnog);
   font-size: 14px;
-  white-space: nowrap;
+  text-align: center;
   opacity: 0;
   pointer-events: none;
   translate: -50% 0;
@@ -1514,8 +1583,25 @@ body:has(.er-page) {
 }
 
 .er-gift:hover::after,
-.er-gift:focus-visible::after {
+.er-gift:focus-visible::after,
+.er-gift[data-peek]::after {
   opacity: 1;
+}
+
+.er-gift[data-peek] {
+  z-index: 3;
+}
+
+/* Touch screens: a gift says what it is only when tapped (a tap leaves it hovered and
+   focused, so those don't count there), and names don't sit under the gifts */
+@media (hover: none) {
+  .er-gift:not([data-peek])::after {
+    opacity: 0;
+  }
+
+  .er-gift-name {
+    display: none;
+  }
 }
 
 .er-gift-art {
@@ -1544,9 +1630,10 @@ body:has(.er-page) {
   animation: er-lift var(--duration-travel) var(--ease-travel);
 }
 
+/* It swells a little at the top of its arc */
 @keyframes er-lift {
   50% {
-    transform: translateY(-25%) scale(1.25);
+    transform: scale(1.2);
   }
 }
 
@@ -1954,6 +2041,60 @@ body:has(.er-page) {
   padding: var(--spacing-1);
 }
 
+/* Phones: everything a little tighter, and each row of choices with its label beside
+   it rather than above, so the whole setup fits on one screen */
+@container er-picker (width < 480px) {
+  .er-picker-title {
+    margin-bottom: var(--spacing-2);
+    font-size: 18px;
+  }
+
+  .er-cat-summary {
+    --er-px: 2px;
+
+    padding: var(--spacing-1) var(--spacing-3);
+  }
+
+  .er-gift-editor,
+  .er-gift-main {
+    gap: var(--spacing-3);
+  }
+
+  .er-gift-preview {
+    padding: var(--spacing-3);
+    gap: var(--spacing-2);
+  }
+
+  .er-gift-fields,
+  .er-gift-choices {
+    gap: var(--spacing-2);
+  }
+
+  .er-field {
+    gap: var(--spacing-1);
+  }
+
+  .er-option-row {
+    display: block;
+  }
+
+  .er-option-legend {
+    float: left;
+    width: 64px;
+    padding-top: var(--spacing-3);
+  }
+
+  .er-option-art {
+    min-width: 34px;
+    min-height: 34px;
+  }
+
+  .er-swatch {
+    width: 20px;
+    height: 20px;
+  }
+}
+
 @container er-picker (min-width: 480px) {
   .er-gift-preview-art {
     --er-px: 4px;
@@ -2115,7 +2256,9 @@ body:has(.er-page) {
   left: 50%;
   z-index: 4;
   width: max-content;
-  max-width: min(34rem, 100% - var(--spacing-4) * 2);
+
+  /* Clear of the menu button in the corner, on both sides so it stays centered */
+  max-width: min(34rem, 100% - (var(--er-menu-size) + var(--spacing-3) * 2) * 2);
   margin: 0;
   color: var(--color-eggnog);
   font-size: 18px;
@@ -2188,6 +2331,7 @@ body:has(.er-page) {
 /* The buttons for an offer, on the line under it at the top of the page */
 .er-prompt-actions {
   display: inline-flex;
+  align-items: center;
   gap: var(--spacing-2);
   margin-top: var(--spacing-2);
   font-size: 14px;
@@ -2230,7 +2374,7 @@ body:has(.er-page) {
 
 .er-emotes {
   display: flex;
-  gap: var(--spacing-2);
+  gap: var(--spacing-3);
 }
 
 .er-emote-button {
@@ -2267,6 +2411,13 @@ body:has(.er-page) {
 .er-emote-button:hover::after,
 .er-emote-button:focus-visible::after {
   opacity: 1;
+}
+
+/* On touch screens a tap would leave the name stuck over the emote, so it doesn't show */
+@media (hover: none) {
+  .er-emote-button::after {
+    display: none;
+  }
 }
 
 .er-emote-button:focus-visible {
@@ -2329,6 +2480,217 @@ body:has(.er-page) {
   cursor: default;
 }
 
+/* The feed opens up big when tapped, over the table (below the menu button), to read
+   further back. A countdown that's running shows in its top corner */
+.er-feed:not([data-big]) {
+  cursor: pointer;
+}
+
+.er-feed[data-big] {
+  /* Below the menu button, which stays reachable */
+  inset: calc(var(--spacing-3) * 2 + var(--er-menu-size)) var(--spacing-3) var(--spacing-3);
+  z-index: 6;
+  width: auto;
+  max-width: 34rem;
+  height: auto;
+  margin: 0 auto;
+  overflow-y: auto;
+  padding: 0 var(--spacing-4) var(--spacing-4);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: color-mix(in srgb, var(--color-hearth) 96%, transparent);
+  font-size: 16px;
+  text-align: left;
+  mask-image: none;
+  scrollbar-width: thin;
+  animation: er-fade-in var(--duration-fade) ease;
+}
+
+.er-feed[data-big] > p {
+  padding: var(--spacing-1) 0;
+}
+
+.er-log-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) 0;
+  background: var(--color-hearth);
+}
+
+.er-log-title {
+  flex: 1;
+  margin: 0;
+  color: var(--color-eggnog);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.er-log-clock {
+  color: var(--color-tinsel);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The menu button, in the top corner over the table */
+.er-menu-button {
+  position: absolute;
+  top: var(--spacing-3);
+  right: var(--spacing-3);
+  z-index: 5;
+  width: var(--er-menu-size);
+  height: var(--er-menu-size);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: var(--color-hearth);
+  color: var(--color-eggnog);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.er-menu-button:hover {
+  border-color: var(--color-tinsel);
+}
+
+.er-menu-button:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+/* The menu: a small panel in the middle of the page, over a dimmed table */
+.er-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-4);
+  background: color-mix(in srgb, var(--color-hearth) 70%, transparent);
+  animation: er-fade-in var(--duration-fade) ease;
+}
+
+.er-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  width: min(100%, 300px);
+  padding: var(--spacing-4);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: var(--color-rug);
+}
+
+.er-menu-title {
+  margin: 0 0 var(--spacing-2);
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.er-menu-note {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* An on and off switch: the checkbox is hidden, the track and knob show its state */
+.er-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.er-toggle-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.er-toggle-track {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 24px;
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 25%, transparent);
+  background: var(--color-hearth);
+  transition: background var(--duration-fade);
+}
+
+.er-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: var(--spacing-1);
+  left: var(--spacing-1);
+  width: 16px;
+  height: 16px;
+  background: var(--color-ash);
+  transition:
+    translate var(--duration-fade) var(--ease-travel),
+    background var(--duration-fade);
+}
+
+.er-toggle-input:checked + .er-toggle-track {
+  background: var(--color-spruce);
+}
+
+.er-toggle-input:checked + .er-toggle-track::after {
+  background: var(--color-eggnog);
+  translate: 20px 0;
+}
+
+.er-toggle-input:focus-visible + .er-toggle-track {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+/* Phones: the setup panel gets more of the width, with tighter spacing */
+@media (width < 40rem) {
+  .er-picker {
+    gap: var(--spacing-3);
+    width: calc(100cqw - var(--spacing-4));
+    margin-top: var(--spacing-3);
+    padding: var(--spacing-3);
+  }
+}
+
+/* Phones: smaller instructions, with room for five lines (the narrow screen wraps
+   them more, and an offer adds a row of buttons) so they stay clear of the cats, and
+   the bottom bar centered */
+@media (width < 40rem) {
+  .er-page {
+    --er-prompt-height: calc(14px * 1.3 * 5 + var(--spacing-3));
+    --er-menu-size: 36px;
+  }
+
+  /* The tiles' 12px text is big for a stage this small, so they sit lower on the cat,
+     clear of the gift in front of it */
+  .er-stage {
+    --er-tile-lift: 0.45;
+  }
+
+  .er-prompt {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+
+  .er-bar {
+    justify-content: center;
+  }
+
+  .er-actions {
+    justify-content: center;
+    margin-left: 0;
+  }
+}
+
 /* Reduced motion: gifts jump straight to their new cat and open at once, and emotes
    appear and fade in place */
 @media (prefers-reduced-motion: reduce) {
@@ -2364,6 +2726,7 @@ body:has(.er-page) {
     animation-name: er-fade;
   }
 
+  .er-gift-name,
   .er-draw-count,
   .er-seconds[data-urgent],
   .er-gift[data-won],
@@ -2373,6 +2736,10 @@ body:has(.er-page) {
 
   .er-draw-count[data-go] {
     animation: er-fade 1s forwards;
+  }
+
+  .er-banner {
+    animation: er-fade var(--duration-banner) forwards;
   }
 }
 

@@ -26,7 +26,7 @@ const GAMES = 2000;
 const players: Player[] = Array.from({ length: 7 }, (_, id) => ({
   id,
   name: `Cat ${id}`,
-  look: { coat: 0, markings: 0, eyes: 0, accessory: 0 },
+  look: { coat: 0, markings: 0, eyes: 0, accessory: 0, fur: 0 },
   isBot: true,
 }));
 const ids = players.map((p) => p.id);
@@ -88,7 +88,12 @@ for (let n = 0; n < GAMES; n++) {
     players,
     Math.random,
     {
-      0: { item: { name: 'Brought Gift', appeal: 8, sprite: 'duck', link: '' }, wrap: 3, shape: 2 },
+      0: {
+        item: { name: 'Brought Gift', appeal: 8, sprite: 'duck', link: '' },
+        wrap: 3,
+        ribbon: 1,
+        shape: 2,
+      },
     },
     order
   );

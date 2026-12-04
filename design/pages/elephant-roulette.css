@@ -18,4 +18,6 @@
   --duration-travel: 1.1s;
   --duration-emote: 1.8s;
   --duration-fade: 400ms;
+  --duration-hold: 1.5s;
+  --duration-banner: 2.4s;
 }

@@ -7,12 +7,12 @@ unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
 - `game.ts`: the rules as a pure reducer (`legalActions`, `applyAction`). No timers or
   UI, so a server can run the same code when real players join.
 - `bots.ts`: how the bots choose, in turns and in the trade phase. Each bot has its own taste per gift.
-- `gifts.ts`: the gift you bring (a draft with a name, optional link, icon, wrapping and
-  box, saved in localStorage as `elephant-roulette-gift` and parsed strictly, since it
+- `gifts.ts`: the gift you bring (a draft with a name, optional link, icon, wrapping,
+  ribbon and box, saved in localStorage as `elephant-roulette-gift` and parsed strictly, since it
   will later come from other players: links must be http(s) web addresses) and the
   bots' dummy gifts (12). `appeal` only steers the bots; a brought gift counts as 8.
 - `draw.ts`: drawing the turn order as a pure reducer, like `game.ts`.
-- `cats.ts`: how a cat looks (coat, markings, eyes, accessory) and your name, with a
+- `cats.ts`: how a cat looks (coat, fur length, markings, eyes, accessory) and your name, with a
   strict parser: the profile is saved in localStorage (`elephant-roulette-profile`) and
   will later come from other players.
 - `sprites.tsx`: pixel art drawn in code as grids of characters (cats, wrapped boxes,
@@ -68,6 +68,15 @@ unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
 - **The page's clocks:** rules take time as `at`, but for now the page runs the
   countdowns (`useCountdown` for slow turns and quiet trading; the throw limit and the
   deal ticks in effects). Online, the server should own them (issue #81).
+- **Saved data:** profile, gift and your menu settings (`elephant-roulette-prefs`) are
+  each one localStorage key with a strict parser. Fields added later (`fur`, `ribbon`)
+  fall back to a default when missing, so older saves still load; keep doing that.
+- **Touch screens:** `touch` (`(hover: none)`) makes a gift's first tap show what it is
+  (`peek`, cleared by any move) and a second pick it. Gifts aren't `disabled` there, so
+  they can be tapped to see them.
+- **Gift travel:** a gift jumps to its new `left`/`top` and `GiftButton` animates it from
+  the old spot with `translate` along an arc (`TRAVEL_LIFT`). `landing` covers that trip:
+  the next cat's glow, your turn's prompt and the switch to trading wait for it.
 - **Instructions and feed:** `guidance()` decides both: a `prompt` at the top when it's on
   you (it fades out when done, via `lastPrompt`), otherwise a `status` line on top of the
   feed. An offer to you rides in the prompt as `prompt.offer`. The gift reveal (`step` 0
@@ -82,7 +91,8 @@ unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
   `elephant-roulette-profile` and `elephant-roulette-gift` (Alex plays in his; back them
   up or don't touch them). Drive the game with clicks from `javascript_tool`; scripts
   time out at 45 seconds, so start a loop in `window.__run` and check it in a second
-  call. To force rock paper scissors, click a `.er-card[data-grabbed]` within 300ms of a
+  call. The mobile preset emulates a touch screen, so gifts need two clicks there. To
+  force rock paper scissors, click a `.er-card[data-grabbed]` within 300ms of a
   bot grabbing it. Animations don't advance there, so read state, not looks.
 - **Lint traps:** stylelint's `no-descending-specificity` (put `:where(...)` rules right
   after the base rule, and give children a class rather than `> span`); the React
