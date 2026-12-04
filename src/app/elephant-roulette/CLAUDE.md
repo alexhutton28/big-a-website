@@ -43,8 +43,9 @@ site's home page, and `noindex` (in `page.tsx`).
   middle straight away (`swapMiddle`), no answer needed; with trading off they stay.
 
 - Before Start, you set up your cat and name and the gift you bring (all kept between
-  visits). The bots bring dummy gifts in random boxes, each in a wrapping nobody else has.
-- The turn order is drawn with cards: one face-down card per cat, numbered 1 to 7, and
+  visits). The bots bring dummy gifts in random boxes, each in a wrapping nobody else has
+  while there are enough wrappings (7) to go round.
+- The turn order is drawn with cards: one face-down card per cat, numbered from 1, and
   after a 5-second countdown (`Draw.opensAt`) every cat grabs one. First come, first served: a card goes straight to the cat who
   grabbed it, unless others grabbed it at the same time (within `GRAB_WINDOW_MS`, 300ms).
   Then they play rock paper scissors for it while everyone else carries on: if exactly
@@ -117,6 +118,12 @@ site's home page, and `noindex` (in `page.tsx`).
   call. The mobile preset emulates a touch screen, so gifts need two clicks there. To
   force rock paper scissors, click a `.er-card[data-grabbed]` within 300ms of a
   bot grabbing it. Animations don't advance there, so read state, not looks.
+- **Measuring layouts:** turn transitions off first (a `<style>` with
+  `transition: none !important`), since a sprite's width transition leaves sizes from
+  the last layout. To try every table size and box shape quickly, expose `setGame` from
+  a temporary effect and set states directly (remove it before committing). Run one
+  measuring loop at a time: a script that timed out keeps running and mixes its results
+  in.
 - **Lint traps:** stylelint's `no-descending-specificity` (put `:where(...)` rules right
   after the base rule, and give children a class rather than `> span`); the React
   Compiler's rules (no `setState` in an effect body, so derive from keys and set state in
@@ -126,9 +133,12 @@ site's home page, and `noindex` (in `page.tsx`).
 ## What Alex wants it to feel like
 
 - A cozy holiday party: Fredoka (his pick over a pixel font), quiet text, warm palette.
-  The palette is still a draft he hasn't approved.
-- The bottom bar holds only emotes and buttons and never changes size; buttons stay on
-  one line beside the emotes unless they don't fit.
+  The palette is still a draft he hasn't approved (he approved the room colors Pine,
+  Midnight and Cocoa, and picked mockup A, Gift Tags, for the home page and lobby).
+- The bottom bar holds only emotes and buttons, with the emotes in the middle; on phones
+  and narrow windows the buttons get a centered row of their own under them.
+- Start sits in the setup panel, and a gift is always picked, so you can always start.
+- The game has the whole screen: no site header.
 - What you need to do goes at the top and fades out once done; everything else is the
   feed in the bottom right, `ash` text with no box, three lines showing.
 - Instructions end with punctuation. Countdowns turn red and pulse from 10 seconds. The

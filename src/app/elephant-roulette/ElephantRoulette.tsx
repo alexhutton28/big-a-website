@@ -30,6 +30,7 @@ import {
   isFrozen,
   legalActions,
   newGame,
+  presentPlayers,
 } from './game';
 import {
   ACCESSORIES,
@@ -548,9 +549,9 @@ export default function ElephantRoulette() {
 
   // The gifts that just changed hands: both of them, in a swap or a trade
   const moved =
-    lastEvent?.kind === 'swap' || lastEvent?.kind === 'trade'
+    lastEvent?.kind === 'swap' || lastEvent?.kind === 'trade' || lastEvent?.kind === 'swapMiddle'
       ? [lastEvent.gift, lastEvent.given]
-      : lastEvent?.kind === 'open' || lastEvent?.kind === 'steal'
+      : lastEvent?.kind === 'open' || lastEvent?.kind === 'steal' || lastEvent?.kind === 'take'
         ? [lastEvent.gift]
         : [];
   // A picked gift only travels once its reveal is over
@@ -762,7 +763,9 @@ export default function ElephantRoulette() {
   // Bots react to each move once the gift lands, and clap at the end
   useEffect(() => {
     if (!playing || !lastEvent) return;
-    const others = (exclude: PlayerId[]) => bots.filter((id) => !exclude.includes(id));
+    // The bots still in the game, other than these
+    const others = (exclude: PlayerId[]) =>
+      bots.filter((id) => !exclude.includes(id) && !state.left.includes(id));
     const soon = (player: PlayerId, emote: EmoteId, extra = 0) =>
       later(() => react(player, emote), TRAVEL_MS + extra + Math.random() * 500);
 
@@ -826,7 +829,8 @@ export default function ElephantRoulette() {
 
   /** The number on a cat's tile: its place in the order, or how its draw is going. */
   const numberOf = (id: PlayerId): string => {
-    if (playing) return String(state.order.indexOf(id) + 1);
+    // (A cat who left is out of the order, so it has no number)
+    if (playing) return state.order.includes(id) ? String(state.order.indexOf(id) + 1) : '';
     if (!draw) return '?';
     const card = cardOf(draw, id);
     if (card !== null) return String(draw.numbers[card]);
@@ -916,7 +920,9 @@ export default function ElephantRoulette() {
   // countdown shows, and at zero trading ends for everyone
   // With only one cat left trading there's no one to trade with, so a short countdown
   // ends it; if someone rejoins, the usual quiet-trading rule is back
-  const traders = trading ? state.players.filter((p) => !state.doneTrading.includes(p.id)) : [];
+  const traders = trading
+    ? presentPlayers(state).filter((p) => !state.doneTrading.includes(p.id))
+    : [];
   const lastTrader = traders.length === 1;
   const tradeKey = trading && !lastTrader ? String(state.tradeMoves) : null;
   const lastTraderKey = trading && lastTrader ? `last-${state.doneTrading.join(',')}` : null;
@@ -1084,8 +1090,11 @@ export default function ElephantRoulette() {
                     // The tile goes in the top corner away from the middle
                     data-right={point.x > 52 ? '' : undefined}
                     data-turn={waitingOn(player.id) ? '' : undefined}
+                    // A cat who left fades, its seat empty
+                    data-left={state.left.includes(player.id) ? '' : undefined}
                     aria-label={
                       (/\d/.test(number) ? `${player.name}, number ${number}` : player.name) +
+                      (state.left.includes(player.id) ? ', left the game' : '') +
                       (trading && state.doneTrading.includes(player.id)
                         ? ', done trading'
                         : trading && state.open.includes(player.id)
@@ -1790,6 +1799,8 @@ function GiftButton({
   else if (reveal && !open) label = 'A wrapped gift, being unwrapped';
   else if (offer) label = offer.label;
   else if (!gift.opened) label = yours ? 'Your wrapped gift' : 'Open this wrapped gift';
+  else if (!holder)
+    label = action ? `Take the ${item.name} from the middle` : `The ${item.name} in the middle`;
   else if (action)
     label = `${finalSwap ? 'Swap for' : 'Steal'} ${owner} ${item.name} (stolen ${gift.steals} of ${MAX_STEALS} times)`;
   else label = `${owner} ${item.name}${frozen ? ', frozen' : ''}`;

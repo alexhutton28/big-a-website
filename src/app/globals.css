@@ -1057,13 +1057,14 @@ body:has(.er-page[data-room='cocoa']) {
   /* The feed shows three lines of 14px text at 1.5 line height */
   --er-feed-height: calc(14px * 1.5 * 3);
 
-  /* Instructions at the top run to two lines of 18px text at 1.4 line height, plus a
-     line for a countdown under them */
-  --er-prompt-height: calc(18px * 1.4 * 3 + var(--spacing-3));
-  --er-prompt-line: calc(18px * 1.4);
+  /* Instructions at the top: on phones 14px text at 1.3 line height, with room for
+     five lines (the narrow screen wraps them more, and an offer adds a row of buttons);
+     from b6, two lines of 18px at 1.4 plus a line for a countdown under them */
+  --er-prompt-height: calc(14px * 1.3 * 5 + var(--spacing-3));
+  --er-prompt-line: calc(14px * 1.3);
 
   /* The menu button in the top corner */
-  --er-menu-size: 40px;
+  --er-menu-size: 36px;
 
   /* The whole screen: there's no site header here. Clear of the iPhone notch */
   height: 100dvh;
@@ -1115,7 +1116,10 @@ body:has(.er-page[data-room='cocoa']) {
   /* A seat's corner tile: its text, padding and border, and how much of it sits above
      the cat's head */
   --er-tile-height: calc(var(--er-text) + var(--spacing-1) * 2 + 4px);
-  --er-tile-lift: 0.65;
+
+  /* (lower on phones, where the tiles' 12px text is big for the stage and would touch
+     the gift in front) */
+  --er-tile-lift: 0.45;
 
   position: relative;
   width: var(--er-stage);
@@ -1146,6 +1150,11 @@ body:has(.er-page[data-room='cocoa']) {
 .er-seat {
   position: absolute;
   transform: translate(-50%, -50%);
+}
+
+/* A cat who left the game: faded, with no tile, its seat kept so nobody moves */
+.er-seat[data-left] {
+  opacity: 0.35;
 }
 
 /* The glow under whoever's turn it is */
@@ -1214,6 +1223,10 @@ body:has(.er-page[data-room='cocoa']) {
 .er-seat[data-right] .er-tile {
   right: -18%;
   left: auto;
+}
+
+.er-seat[data-left] .er-tile {
+  display: none;
 }
 
 /* The number each cat drew */
@@ -2094,8 +2107,8 @@ body:has(.er-page[data-room='cocoa']) {
   font-size: 14px;
 }
 
-/* Side by side where there's room, so names aren't cut short */
-@media (width >= 30rem) {
+/* Side by side from b5, where there's room, so names aren't cut short */
+@media (width >= 32rem) {
   .er-here-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2327,13 +2340,13 @@ body:has(.er-page[data-room='cocoa']) {
   align-self: start;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
-  width: min(100cqw - var(--spacing-5), 820px);
-  margin-top: var(--spacing-4);
+  gap: var(--spacing-3);
+  width: calc(100cqw - var(--spacing-4));
+  margin-top: var(--spacing-3);
   container: er-picker / inline-size;
   max-height: calc(100cqh - var(--spacing-5));
   overflow-y: auto;
-  padding: var(--spacing-4);
+  padding: var(--spacing-3);
   border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
   background: color-mix(in srgb, var(--color-hearth) 92%, transparent);
 }
@@ -2355,6 +2368,11 @@ body:has(.er-page[data-room='cocoa']) {
   text-align: center;
 }
 
+:where(.er-picker) .er-picker-title {
+  margin-bottom: var(--spacing-2);
+  font-size: 18px;
+}
+
 /* Your cat, folded up to start: its picture, name and an Edit hint */
 .er-cat-summary {
   --er-px: 3px;
@@ -2370,6 +2388,12 @@ body:has(.er-page[data-room='cocoa']) {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+:where(.er-picker) .er-cat-summary {
+  --er-px: 2px;
+
+  padding: var(--spacing-1) var(--spacing-3);
 }
 
 .er-cat-summary:hover {
@@ -2637,61 +2661,93 @@ body:has(.er-page[data-room='cocoa']) {
   padding: var(--spacing-1);
 }
 
-/* Phones: everything a little tighter, and each row of choices with its label beside
-   it rather than above, so the whole setup fits on one screen */
-@container er-picker (width < 480px) {
-  .er-picker-title {
-    margin-bottom: var(--spacing-2);
-    font-size: 18px;
-  }
+/* The setup panel on phones: everything a little tighter, and each row of choices with
+   its label beside it rather than above, so the whole setup fits on one screen. From
+   480px wide (the container query below) it opens back up */
+:where(.er-picker) .er-gift-editor,
+:where(.er-picker) .er-gift-main {
+  gap: var(--spacing-3);
+}
 
-  .er-cat-summary {
-    --er-px: 2px;
+:where(.er-picker) .er-gift-preview {
+  padding: var(--spacing-3);
+  gap: var(--spacing-2);
+}
 
-    padding: var(--spacing-1) var(--spacing-3);
-  }
+:where(.er-picker) .er-gift-fields,
+:where(.er-picker) .er-gift-choices {
+  gap: var(--spacing-2);
+}
 
-  .er-gift-editor,
-  .er-gift-main {
-    gap: var(--spacing-3);
-  }
+:where(.er-picker) .er-field {
+  gap: var(--spacing-1);
+}
 
-  .er-gift-preview {
-    padding: var(--spacing-3);
-    gap: var(--spacing-2);
-  }
+:where(.er-picker) .er-option-row {
+  display: block;
+}
 
-  .er-gift-fields,
-  .er-gift-choices {
-    gap: var(--spacing-2);
-  }
+:where(.er-picker) .er-option-legend {
+  float: left;
+  width: 64px;
+  padding-top: var(--spacing-3);
+}
 
-  .er-field {
-    gap: var(--spacing-1);
-  }
+:where(.er-picker) .er-option-art {
+  min-width: 34px;
+  min-height: 34px;
+}
 
-  .er-option-row {
-    display: block;
-  }
-
-  .er-option-legend {
-    float: left;
-    width: 64px;
-    padding-top: var(--spacing-3);
-  }
-
-  .er-option-art {
-    min-width: 34px;
-    min-height: 34px;
-  }
-
-  .er-swatch {
-    width: 20px;
-    height: 20px;
-  }
+:where(.er-picker) .er-swatch {
+  width: 20px;
+  height: 20px;
 }
 
 @container er-picker (min-width: 480px) {
+  :where(.er-picker) .er-picker-title {
+    margin-bottom: var(--spacing-3);
+    font-size: 20px;
+  }
+
+  :where(.er-picker) .er-cat-summary {
+    --er-px: 3px;
+
+    padding: var(--spacing-2) var(--spacing-3);
+  }
+
+  :where(.er-picker) .er-gift-editor {
+    gap: var(--spacing-4);
+  }
+
+  :where(.er-picker) .er-gift-preview {
+    padding: var(--spacing-4);
+    gap: var(--spacing-3);
+  }
+
+  :where(.er-picker) .er-gift-fields,
+  :where(.er-picker) .er-gift-choices {
+    gap: var(--spacing-3);
+  }
+
+  :where(.er-picker) .er-field {
+    gap: var(--spacing-2);
+  }
+
+  :where(.er-picker) .er-option-row {
+    display: flex;
+  }
+
+  :where(.er-picker) .er-option-legend {
+    float: none;
+    width: auto;
+    padding-top: 0;
+  }
+
+  :where(.er-picker) .er-swatch {
+    width: 24px;
+    height: 24px;
+  }
+
   .er-gift-preview-art {
     --er-px: 4px;
   }
@@ -2879,9 +2935,9 @@ body:has(.er-page[data-room='cocoa']) {
   max-width: min(34rem, 100% - (var(--er-menu-size) + var(--spacing-3) * 2) * 2);
   margin: 0;
   color: var(--color-eggnog);
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.3;
   text-align: center;
   text-shadow: 0 2px 0 var(--color-hearth);
   opacity: 0;
@@ -3316,35 +3372,29 @@ body:has(.er-page[data-room='cocoa']) {
   outline-offset: 2px;
 }
 
-/* Phones: the setup panel gets more of the width, with tighter spacing */
-@media (width < 40rem) {
-  .er-picker {
-    gap: var(--spacing-3);
-    width: calc(100cqw - var(--spacing-4));
-    margin-top: var(--spacing-3);
-    padding: var(--spacing-3);
-  }
-}
-
-/* Phones: smaller instructions, with room for five lines (the narrow screen wraps
-   them more, and an offer adds a row of buttons) so they stay clear of the cats, and
-   the bottom bar centered */
-@media (width < 40rem) {
+/* From b6 (tablets and up): bigger instructions with room for three lines, a bigger
+   menu button, the tiles higher on the cats, and a setup panel with more room */
+@media (width >= 40rem) {
   .er-page {
-    --er-prompt-height: calc(14px * 1.3 * 5 + var(--spacing-3));
-    --er-prompt-line: calc(14px * 1.3);
-    --er-menu-size: 36px;
+    --er-prompt-height: calc(18px * 1.4 * 3 + var(--spacing-3));
+    --er-prompt-line: calc(18px * 1.4);
+    --er-menu-size: 40px;
   }
 
-  /* The tiles' 12px text is big for a stage this small, so they sit lower on the cat,
-     clear of the gift in front of it */
   .er-stage {
-    --er-tile-lift: 0.45;
+    --er-tile-lift: 0.65;
   }
 
   .er-prompt {
-    font-size: 14px;
-    line-height: 1.3;
+    font-size: 18px;
+    line-height: 1.4;
+  }
+
+  .er-picker {
+    gap: var(--spacing-4);
+    width: min(100cqw - var(--spacing-5), 820px);
+    margin-top: var(--spacing-4);
+    padding: var(--spacing-4);
   }
 }
 
