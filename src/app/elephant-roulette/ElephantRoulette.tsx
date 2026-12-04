@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import {
   useEffect,
   useLayoutEffect,
@@ -56,6 +57,7 @@ import {
   bringFrom,
   cleanGiftName,
   cleanLink,
+  giftNameOf,
   parseDraft,
 } from './gifts';
 import {
@@ -495,6 +497,8 @@ export default function ElephantRoulette() {
   const legal = yourTurn && !revealing && !landing ? legalActions(state) : [];
   const trading = playing && state.phase === 'trade' && !settling;
   const yourGift = playing ? giftOf(state, YOU) : undefined;
+  const endRef = useRef<HTMLDivElement>(null);
+  const over = playing && state.phase === 'done';
   // Frozen gifts can't be stolen, but anything can be traded
   const canNudge = !!yourGift && state.phase !== 'done' && (trading || !isFrozen(yourGift));
 
@@ -902,7 +906,12 @@ export default function ElephantRoulette() {
 
   return (
     <div className="er-page fredoka">
-      <div className="er-stage-wrap" data-game={stage !== 'lobby' ? '' : undefined}>
+      <div
+        className="er-stage-wrap"
+        data-game={stage !== 'lobby' ? '' : undefined}
+        // Trading's instructions run longer, so they get more room above the circle
+        data-trading={trading ? '' : undefined}
+      >
         <div
           className="er-stage"
           data-trading={trading ? '' : undefined}
@@ -1063,9 +1072,16 @@ export default function ElephantRoulette() {
           <div className="er-picker">
             <CatEditor profile={profile} onChange={updateProfile} />
             <GiftEditor draft={draft} onChange={updateDraft} />
-            <p className="er-picker-hint" aria-live="polite">
-              {lobbyHint(draft)}
-            </p>
+            {/* Start sits with the setup it starts from. A gift is always picked, so it
+                only waits on a link that isn't a web address */}
+            <div className="er-picker-foot">
+              <p className="er-picker-hint" aria-live="polite">
+                {lobbyHint(draft)}
+              </p>
+              <button type="button" className="er-button" onClick={start} disabled={!bring}>
+                Start
+              </button>
+            </div>
           </div>
         )}
 
@@ -1161,9 +1177,9 @@ export default function ElephantRoulette() {
         )}
       </div>
 
-      {/* Just the emotes and the buttons, kept on one line unless they need to wrap */}
-      <footer className="er-bar">
-        {stage !== 'lobby' && (
+      {/* Just the emotes and the buttons, once the game is on (Start is in the setup) */}
+      {stage !== 'lobby' && (
+        <footer className="er-bar">
           <div className="er-emotes" role="group" aria-label="Emotes">
             {EMOTES.map((e) => (
               <button
@@ -1190,74 +1206,101 @@ export default function ElephantRoulette() {
               </button>
             )}
           </div>
-        )}
 
-        <div className="er-actions">
-          {draw &&
-            mustThrow(draw, YOU) &&
-            THROWS.map((t) => (
+          <div className="er-actions">
+            {draw &&
+              mustThrow(draw, YOU) &&
+              THROWS.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  className="er-button er-button-quiet"
+                  onClick={() => drawAct({ kind: 'throw', player: YOU, throw: t, at: Date.now() })}
+                >
+                  <span aria-hidden="true">{THROW_ART[t].glyph}</span> {THROW_ART[t].label}
+                </button>
+              ))}
+            {yourTurn && state.phase === 'final' && (
+              <button type="button" className="er-button" onClick={() => act({ kind: 'keep' })}>
+                Keep Mine
+              </button>
+            )}
+            {trading && state.doneTrading.includes(YOU) && (
               <button
-                key={t}
                 type="button"
                 className="er-button er-button-quiet"
-                onClick={() => drawAct({ kind: 'throw', player: YOU, throw: t, at: Date.now() })}
+                onClick={() => trade({ kind: 'rejoin', player: YOU })}
               >
-                <span aria-hidden="true">{THROW_ART[t].glyph}</span> {THROW_ART[t].label}
+                Rejoin Trading
               </button>
-            ))}
-          {stage === 'lobby' && (
-            <button type="button" className="er-button" onClick={start} disabled={!bring}>
-              Start
-            </button>
-          )}
-          {yourTurn && state.phase === 'final' && (
-            <button type="button" className="er-button" onClick={() => act({ kind: 'keep' })}>
-              Keep Mine
-            </button>
-          )}
-          {trading && state.doneTrading.includes(YOU) && (
-            <button
-              type="button"
-              className="er-button er-button-quiet"
-              onClick={() => trade({ kind: 'rejoin', player: YOU })}
-            >
-              Rejoin Trading
-            </button>
-          )}
-          {trading && !state.doneTrading.includes(YOU) && (
-            <>
-              {/* The button says what pressing it does, and holds the room of its longer
+            )}
+            {trading && !state.doneTrading.includes(YOU) && (
+              <>
+                {/* The button says what pressing it does, and holds the room of its longer
                   label either way, so the bar doesn't shift when it changes */}
-              <button
-                type="button"
-                className="er-button er-button-quiet er-two-labels"
-                onClick={() =>
-                  trade({ kind: 'setOpen', player: YOU, open: !state.open.includes(YOU) })
-                }
-              >
-                <span className="er-label" data-shown={state.open.includes(YOU) ? undefined : ''}>
-                  Open to Trade
-                </span>
-                <span className="er-label" data-shown={state.open.includes(YOU) ? '' : undefined}>
-                  Stop Taking Offers
-                </span>
-              </button>
-              <button
-                type="button"
-                className="er-button"
-                onClick={() => trade({ kind: 'done', player: YOU })}
-              >
-                Done Trading
-              </button>
-            </>
-          )}
-          {playing && state.phase === 'done' && (
+                <button
+                  type="button"
+                  className="er-button er-button-quiet er-two-labels"
+                  onClick={() =>
+                    trade({ kind: 'setOpen', player: YOU, open: !state.open.includes(YOU) })
+                  }
+                >
+                  <span className="er-label" data-shown={state.open.includes(YOU) ? undefined : ''}>
+                    Open to Trade
+                  </span>
+                  <span className="er-label" data-shown={state.open.includes(YOU) ? '' : undefined}>
+                    Stop Taking Offers
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="er-button"
+                  onClick={() => trade({ kind: 'done', player: YOU })}
+                >
+                  Done Trading
+                </button>
+              </>
+            )}
+          </div>
+        </footer>
+      )}
+
+      {/* At the end: what you went home with, and where to go next */}
+      {over && yourGift && (
+        <div
+          className="er-menu-backdrop er-end"
+          // It takes focus once it has come up, for keyboards
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget)
+              endRef.current?.querySelector<HTMLElement>('button')?.focus();
+          }}
+        >
+          <div
+            ref={endRef}
+            className="er-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="er-end-title"
+          >
+            <span className="er-end-prize">
+              <GiftItemSprite sprite={yourGift.item.sprite} className="er-sprite" />
+            </span>
+            <h2 id="er-end-title" className="er-menu-title">
+              Game Over!
+            </h2>
+            <p className="er-end-text">
+              You went home with the <GiftName item={yourGift.item} />!
+            </p>
             <button type="button" className="er-button" onClick={playAgain}>
               Play Again
             </button>
-          )}
+            {/* The site's home for now; the game's own home once it has one */}
+            <Link className="er-button er-button-quiet er-end-home" href="/">
+              Back to Home
+            </Link>
+          </div>
         </div>
-      </footer>
+      )}
 
       {menu !== null && (
         <div
@@ -1727,14 +1770,11 @@ type Prompt = {
     at the top of the feed about what's going on. */
 type Guidance = { prompt: Prompt | null; status: ReactNode };
 
-/** What's missing before Start, or what you're bringing. */
+/** What you're bringing, or why Start is waiting (only a link that isn't a web address). */
 function lobbyHint(draft: GiftDraft): string {
   const bring = bringFrom(draft);
-  if (bring) return `You’re bringing the ${bring.item.name}. Press Start when you’re ready.`;
-  if (cleanLink(draft.link) === null)
-    return 'That link doesn’t look right. Check it and try again.';
-  if (!draft.name.trim()) return 'Seven cats, seven gifts. What are you bringing?';
-  return 'Pick an icon for your gift.';
+  if (bring) return `You’re bringing the ${bring.item.name}.`;
+  return 'That link doesn’t look right. Fix it or clear it to start.';
 }
 
 function drawGuidance(
@@ -1871,21 +1911,8 @@ function guidance(
       status: null,
     };
   }
-  if (state.phase === 'done') {
-    return {
-      prompt: {
-        key: `done-${mine!.id}`,
-        text: (
-          <>
-            Game Over!
-            <br />
-            You went home with the <GiftName item={mine!.item} />!
-          </>
-        ),
-      },
-      status: null,
-    };
-  }
+  // The end-of-game box says it all
+  if (state.phase === 'done') return { prompt: null, status: null };
   const turn = currentPlayer(state)!;
   // The countdown on a slow turn, under the instruction
   const clock = (who: string) =>
@@ -2051,11 +2078,9 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
                 shape={draft.shape}
                 className="er-sprite"
               />
-              {draft.icon && <GiftItemSprite sprite={draft.icon} className="er-sprite" />}
+              <GiftItemSprite sprite={draft.icon} className="er-sprite" />
             </span>
-            <span className="er-cat-preview-name er-gift-preview-name">
-              {draft.name.trim() || 'Your gift'}
-            </span>
+            <span className="er-cat-preview-name er-gift-preview-name">{giftNameOf(draft)}</span>
           </div>
           <div className="er-cat-options er-gift-fields">
             <label className="er-field">
@@ -2064,7 +2089,8 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
                 type="text"
                 value={draft.name}
                 maxLength={GIFT_NAME_MAX}
-                placeholder="What’s inside?"
+                // An empty name goes by the icon's
+                placeholder={giftNameOf({ ...draft, name: '' })}
                 autoComplete="off"
                 onChange={(e) => set({ name: cleanGiftName(e.target.value) })}
               />

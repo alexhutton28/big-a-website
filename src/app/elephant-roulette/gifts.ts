@@ -53,11 +53,12 @@ const BROUGHT_APPEAL = 8;
 export const GIFT_NAME_MAX = 32;
 export const GIFT_LINK_MAX = 500;
 
-/** A gift as you're filling it in before the game: the icon can still be unpicked. */
+/** A gift as you're filling it in before the game. It starts with an icon picked, and
+    an empty name stands for the icon's own name, so there's always a gift to bring. */
 export type GiftDraft = {
   name: string;
   link: string;
-  icon: string | null;
+  icon: string;
   wrap: number;
   ribbon: number;
   shape: number;
@@ -69,7 +70,7 @@ export type Bring = { item: GiftItem; wrap: number; ribbon: number; shape: numbe
 export const DEFAULT_DRAFT: GiftDraft = {
   name: '',
   link: '',
-  icon: null,
+  icon: ICONS[0].sprite,
   wrap: 0,
   ribbon: DEFAULT_RIBBONS[0],
   shape: 0,
@@ -104,7 +105,9 @@ export function parseDraft(data: unknown): GiftDraft | null {
   if (typeof data !== 'object' || data === null) return null;
   const { name, link, icon, wrap, shape } = data as Record<string, unknown>;
   if (typeof name !== 'string' || typeof link !== 'string') return null;
-  if (icon !== null && !ICONS.some((i) => i.sprite === icon)) return null;
+  // Drafts saved before an icon was always picked have none: they get the first
+  const sprite = icon ?? ICONS[0].sprite;
+  if (!ICONS.some((i) => i.sprite === sprite)) return null;
   // Drafts saved before ribbons could be picked have the wrapping's own ribbon
   const ribbon = (data as Record<string, unknown>).ribbon ?? DEFAULT_RIBBONS[wrap as number];
   if (!index(wrap, WRAP_COLORS) || !index(shape, WRAP_SHAPES) || !index(ribbon, RIBBON_COLORS))
@@ -112,18 +115,23 @@ export function parseDraft(data: unknown): GiftDraft | null {
   return {
     name: cleanGiftName(name),
     link: link.slice(0, GIFT_LINK_MAX),
-    icon: icon as string | null,
+    icon: sprite as string,
     wrap: wrap as number,
     ribbon: ribbon as number,
     shape: shape as number,
   };
 }
 
-/** The gift a draft brings, or null until it has a name, an icon and a good link. */
+/** The name a draft's gift goes by: its own, or its icon's while it has none. */
+export function giftNameOf(draft: GiftDraft): string {
+  return draft.name.trim() || (ICONS.find((i) => i.sprite === draft.icon)?.label ?? 'Gift');
+}
+
+/** The gift a draft brings, or null if its link isn't a web address. */
 export function bringFrom(draft: GiftDraft): Bring | null {
-  const name = draft.name.trim();
+  const name = giftNameOf(draft);
   const link = cleanLink(draft.link);
-  if (!name || draft.icon === null || link === null) return null;
+  if (link === null) return null;
   return {
     item: { name, appeal: BROUGHT_APPEAL, sprite: draft.icon, link },
     wrap: draft.wrap,

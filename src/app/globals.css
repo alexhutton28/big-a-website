@@ -1028,8 +1028,10 @@ body:has(.er-page) {
   /* The feed shows three lines of 14px text at 1.5 line height */
   --er-feed-height: calc(14px * 1.5 * 3);
 
-  /* Instructions at the top run to two lines of 18px text at 1.4 line height */
-  --er-prompt-height: calc(18px * 1.4 * 2 + var(--spacing-3));
+  /* Instructions at the top run to two lines of 18px text at 1.4 line height, plus a
+     line for a countdown under them */
+  --er-prompt-height: calc(18px * 1.4 * 3 + var(--spacing-3));
+  --er-prompt-line: calc(18px * 1.4);
 
   /* The menu button in the top corner */
   --er-menu-size: 40px;
@@ -1056,6 +1058,12 @@ body:has(.er-page) {
 .er-stage-wrap[data-game] {
   padding-top: var(--er-prompt-height);
   padding-bottom: var(--er-feed-height);
+}
+
+/* Trading's instructions run longer (or an offer adds a row of buttons), so they get a
+   line more; the circle shrinks to make room as the gifts glide out */
+.er-stage-wrap[data-trading] {
+  padding-top: calc(var(--er-prompt-height) + var(--er-prompt-line));
 }
 
 /* The stage and the gift picker share the space, the picker on top. The instructions
@@ -1850,12 +1858,20 @@ body:has(.er-page) {
   content: ' ▴';
 }
 
-/* What's missing before Start, or what you're bringing */
+/* The bottom of the setup panel: what you're bringing, and Start */
+.er-picker-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
 .er-picker-hint {
+  flex: 1 1 160px;
   margin: 0;
   color: var(--color-ash);
   font-size: 14px;
-  text-align: center;
 }
 
 /* Your cat beside its options, stacking on narrow screens */
@@ -2142,15 +2158,16 @@ body:has(.er-page) {
   white-space: nowrap;
 }
 
-/* The bar holds just the emotes, on the left, and the buttons, on the right, on one
-   line unless they need to wrap */
+/* The bar holds just the emotes, in the middle, and the buttons. On phones and narrow
+   windows the buttons go on a row of their own under the emotes, also centered; on
+   wide screens they sit to the right of the emotes, which stay in the middle */
 .er-bar {
   position: relative;
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: center;
   gap: var(--spacing-2) var(--spacing-3);
   padding: var(--spacing-3);
   padding-bottom: calc(var(--spacing-3) + env(safe-area-inset-bottom));
@@ -2160,9 +2177,24 @@ body:has(.er-page) {
 .er-actions {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
   gap: var(--spacing-2);
-  margin-left: auto;
+}
+
+@media (width >= 64rem) {
+  .er-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .er-emotes {
+    grid-column: 2;
+  }
+
+  .er-actions {
+    grid-column: 3;
+    justify-content: flex-end;
+  }
 }
 
 /* A button with two labels in one spot: it's as wide as the longer, whichever shows */
@@ -2599,6 +2631,40 @@ body:has(.er-page) {
   text-align: center;
 }
 
+/* The end-of-game box comes up once the last gift has landed, the prize has popped up
+   and the gifts have shaken; until then it's hidden and can't be hit */
+.er-end {
+  animation: er-end var(--duration-fade) ease
+    calc(var(--duration-travel) * 2 + var(--duration-hold)) both;
+}
+
+@keyframes er-end {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.er-end-prize {
+  /* The prize at 6px a pixel: a 12-pixel item is 72px */
+  --er-px: 6px;
+
+  align-self: center;
+}
+
+.er-end-text {
+  margin: 0 0 var(--spacing-2);
+  font-size: 18px;
+  text-align: center;
+}
+
+/* Back to Home is a link dressed as a button */
+.er-end-home {
+  color: var(--color-eggnog);
+  text-align: center;
+  text-decoration: none;
+}
+
 /* An on and off switch: the checkbox is hidden, the track and knob show its state */
 .er-toggle {
   display: flex;
@@ -2667,6 +2733,7 @@ body:has(.er-page) {
 @media (width < 40rem) {
   .er-page {
     --er-prompt-height: calc(14px * 1.3 * 5 + var(--spacing-3));
+    --er-prompt-line: calc(14px * 1.3);
     --er-menu-size: 36px;
   }
 
@@ -2679,15 +2746,6 @@ body:has(.er-page) {
   .er-prompt {
     font-size: 14px;
     line-height: 1.3;
-  }
-
-  .er-bar {
-    justify-content: center;
-  }
-
-  .er-actions {
-    justify-content: center;
-    margin-left: 0;
   }
 }
 

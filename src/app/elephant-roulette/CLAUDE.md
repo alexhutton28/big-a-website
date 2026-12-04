@@ -69,8 +69,8 @@ unlisted: not linked from the home page, and `noindex` (in `page.tsx`).
   countdowns (`useCountdown` for slow turns and quiet trading; the throw limit and the
   deal ticks in effects). Online, the server should own them (issue #81).
 - **Saved data:** profile, gift and your menu settings (`elephant-roulette-prefs`) are
-  each one localStorage key with a strict parser. Fields added later (`fur`, `ribbon`)
-  fall back to a default when missing, so older saves still load; keep doing that.
+  each one localStorage key with a strict parser. Fields added later (`fur`, `ribbon`,
+  and `icon` once it couldn't be empty) fall back to a default when missing, so older saves still load; keep doing that.
 - **Touch screens:** `touch` (`(hover: none)`) makes a gift's first tap show what it is
   (`peek`, cleared by any move) and a second pick it. Gifts aren't `disabled` there, so
   they can be tapped to see them.

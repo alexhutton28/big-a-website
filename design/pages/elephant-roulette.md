@@ -81,7 +81,7 @@ Fredoka, through the `fredoka` class: soft, round and warm for a cozy party, and
 
 ### Gift editor
 
-- Under the folded cat editor: a preview of your wrapped gift with its icon beside it, next to a Name field and an optional Link field, then radio rows for Icon (the pixel-art icons), Wrapping and Ribbon (color swatches; each wrapping comes with its own ribbon, and the bots keep theirs) and Box (each shape, in your wrapping and ribbon). The setup panel fits on one screen without scrolling, down to a 375 by 667 phone: on wide panels (680px and up) the choices sit in a second column, and on phones the icons and boxes draw at 2px a pixel in 34px tiles, swatches are 20px, the preview is 3px a pixel instead of 4px, and each row's label sits beside its choices. A link that isn't a web address outlines the field in `cranberry` with a message under it. Start waits for a name and an icon. It's kept between visits.
+- Under the folded cat editor: a preview of your wrapped gift with its icon beside it, next to a Name field and an optional Link field, then radio rows for Icon (the pixel-art icons), Wrapping and Ribbon (color swatches; each wrapping comes with its own ribbon, and the bots keep theirs) and Box (each shape, in your wrapping and ribbon). The setup panel fits on one screen without scrolling, down to a 375 by 667 phone: on wide panels (680px and up) the choices sit in a second column, and on phones the icons and boxes draw at 2px a pixel in 34px tiles, swatches are 20px, the preview is 3px a pixel instead of 4px, and each row's label sits beside its choices. A link that isn't a web address outlines the field in `cranberry` with a message under it. The gift starts with the first icon picked, and an empty name goes by the icon's (shown as the Name placeholder), so Start only ever waits on a bad link. It's kept between visits.
 - Once a gift is opened, its name links to the real thing wherever the feed names it, in `tinsel`, opening in a new tab.
 
 ### Card fan
@@ -98,14 +98,14 @@ Fredoka, through the `fredoka` class: soft, round and warm for a cozy party, and
 
 ### Bottom bar, instructions and feed
 
-- The bottom bar holds only the emotes (left, 42px, 8px apart) and the buttons (right), on one line unless they need to wrap, which on phones puts the buttons on a second row. On phones (under 40rem) both are centered.
-- Instructions (whenever it's on you: grab a card, rock paper scissors, your turn, the final swap, trading time, and game over with what you went home with, plus Waiting for your turn… while other cats take theirs, until you've opened a gift, since then no turn is coming unless yours is stolen or you get the final swap) sit at the top of the page in `eggnog`, centered, up to two lines (on phones 14px, with room for five lines, since they wrap more and an offer adds a row of buttons), clear of the menu button on both sides. They fade out over `duration-fade` once you've done what they asked, staying in place while they fade.
+- The bottom bar holds only the emotes (42px, 8px apart), in the middle, and the buttons, once the game is on; there's no bar during setup. Under 64rem the buttons get a centered row of their own under the emotes; from 64rem they sit at the right, on the same line, with the emotes still in the middle.
+- Instructions (whenever it's on you: grab a card, rock paper scissors, your turn, the final swap, trading time, plus Waiting for your turn… while other cats take theirs, until you've opened a gift, since then no turn is coming unless yours is stolen or you get the final swap) sit at the top of the page in `eggnog`, centered, with room for three lines (two, and a countdown under them; on phones 14px with room for five, since they wrap more and an offer adds a row of buttons) and one more while trading, when the circle shrinks a little to make room, clear of the menu button on both sides. They fade out over `duration-fade` once you've done what they asked, staying in place while they fade.
 - Everything else (whose turn it is, who's throwing) and the game's history, trade offers, turn-downs and cats finishing trading included, sit in a feed in the bottom right: plain `ash` text with no box, newest first. Three lines show; older ones slide down and fade out where they meet the bar. Hovering or focusing the feed scrolls back through the whole game; touch screens can always swipe it.
 - Tapping the feed opens the history up big over the table (below the menu button), at 16px with a History title and a Minimize button that puts it back. While it's open, a countdown that's running shows in its top corner, red and pulsing from 10 seconds like the others.
-- Game over is two lines: Game Over!, then what you went home with.
+- At the end, once the last gift has landed, the prize has popped up and the gifts have shaken, a box comes up over the dimmed table (the menu's panel): what you went home with at 6px a pixel, Game Over!, You went home with the (linked name)!, then Play Again and Back to Home (the site's home for now; the game's own home once it has one). It takes focus once it's up.
 - During the game the circle sits between the two, with room for two lines of instructions above (`--er-prompt-height`) and three lines of feed below (`--er-feed-height`).
 - Hovering or focusing an emote shows its name over it, including Nudge your gift, even while it's off. Not on touch screens, where a tap would leave it stuck.
-- Before Start, the hint (what's missing, or what you're bringing) sits at the bottom of the setup panel.
+- Before Start, the bottom of the setup panel has the hint (what you're bringing, or that the link needs fixing) and Start beside it.
 
 ### Menu
 
@@ -125,7 +125,7 @@ Fredoka, through the `fredoka` class: soft, round and warm for a cozy party, and
 
 ## Changelog
 
-- **December 3, 2026 · v0.18:** Ribbon colors, long-haired cats, a ☰ menu (history log, settings, exit), a big history, no site header, tap-to-see gifts on touch screens, arcing gift travel, a Trading Time! banner, a setup panel that fits small phones, and centered phone controls.
+- **December 3, 2026 · v0.18:** Ribbon colors, long-haired cats, a ☰ menu (history log, settings, exit), a big history, no site header, Start in the setup panel with a gift always picked, an end-of-game box, centered emotes, tap-to-see gifts on touch screens, arcing gift travel, a Trading Time! banner, a setup panel that fits small phones, and centered phone controls.
 - **December 1, 2026 · v0.17:** Gift reveals in the middle, a last-trader countdown, raised corner tiles that go at the end, trade-time hover text and offer counts.
 - **December 1, 2026 · v0.16:** Tiles back in the cats' corners, bigger named gifts while trading, offers at the top, hover text on gifts, and periods on instructions.
 - **December 1, 2026 · v0.15:** A wider circle with held gifts inside it, name lines with the tiles, a rock paper scissors time limit, Rejoin Trading, and a nudge hand that points at the gift.
