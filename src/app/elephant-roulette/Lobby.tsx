@@ -40,6 +40,21 @@ function EmptySeat() {
 }
 
 /** The colored stamp that says a game's theme. */
+/** Two bits of text in one spot that fade from one to the other, as wide and tall as the
+    longer, so nothing around them moves when they swap. */
+function FadeSwap({ on, yes, no }: { on: boolean; yes: string; no: string }) {
+  return (
+    <span className="er-fade-swap">
+      <span className="er-fade-text" data-shown={on ? '' : undefined} aria-hidden={!on}>
+        {yes}
+      </span>
+      <span className="er-fade-text" data-shown={on ? undefined : ''} aria-hidden={on}>
+        {no}
+      </span>
+    </span>
+  );
+}
+
 function ThemeStamp({ settings }: { settings: RoomSettings }) {
   return (
     <span className="er-stamp" data-theme={settings.theme}>
@@ -157,7 +172,8 @@ export function LobbyScreen({
 }) {
   const youHost = host === null;
   const size = tableSize(settings, here);
-  const fillers = settings.bots ? size - 1 - here.length : 0;
+  const botSeats = settings.cats - 1 - here.length;
+  const fillers = settings.bots ? botSeats : 0;
   // With no bots, the game waits for enough cats to join
   const short = size < MIN_CATS;
   return (
@@ -220,9 +236,15 @@ export function LobbyScreen({
                 )}
               </li>
             ))}
-            {fillers > 0 && (
+            {/* Stays put when bots are switched off, and fades to its other words */}
+            {(fillers > 0 || !settings.bots) && (
               <li className="er-here-cat er-here-bots">
-                {fillers} {fillers === 1 ? 'seat' : 'seats'} for bots
+                <FadeSwap
+                  on={settings.bots}
+                  // The seats bots would fill, so it reads right as it fades out too
+                  yes={`${botSeats} ${botSeats === 1 ? 'seat' : 'seats'} for bots`}
+                  no="Open for cats to join"
+                />
               </li>
             )}
           </ul>
@@ -409,7 +431,12 @@ function RoomSettingsPanel({
             >
               −
             </button>
-            <output className="er-stepper-count" aria-live="polite">
+            <output
+              className="er-stepper-count"
+              aria-live="polite"
+              // With no bots it's not the table's size, so it dims
+              data-off={settings.bots ? undefined : ''}
+            >
               {settings.cats}
             </output>
             <button
@@ -423,8 +450,13 @@ function RoomSettingsPanel({
             </button>
           </div>
           <p className="er-settings-hint">
-            Current game {MIN_CATS} to {MAX_CATS} players.{' '}
-            {settings.bots ? 'Bots fill empty seats.' : 'Only the cats who join play.'}
+            Current game {MIN_CATS} to {MAX_CATS} players.
+            <br />
+            <FadeSwap
+              on={settings.bots}
+              yes="Bots fill empty seats."
+              no="Only the cats who join play."
+            />
           </p>
         </div>
 

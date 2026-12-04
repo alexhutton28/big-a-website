@@ -2130,6 +2130,7 @@ body:has(.er-page[data-room='cocoa']) {
 
 .er-here-bots {
   justify-content: center;
+  justify-items: center;
   border: 2px dashed color-mix(in srgb, var(--color-eggnog) 25%, transparent);
   background: none;
   color: var(--color-ash);
@@ -2223,6 +2224,7 @@ body:has(.er-page[data-room='cocoa']) {
 }
 
 .er-stepper-button {
+  transition: opacity var(--duration-fade);
   width: 44px;
   height: 44px;
   border: 2px solid color-mix(in srgb, var(--color-eggnog) 25%, transparent);
@@ -2244,10 +2246,16 @@ body:has(.er-page[data-room='cocoa']) {
 }
 
 .er-stepper-count {
+  transition: opacity var(--duration-fade);
   min-width: 2ch;
   font-size: 24px;
   font-weight: 600;
   text-align: center;
+}
+
+/* With no bots, the number isn't the table's size */
+.er-stepper-count[data-off] {
+  opacity: 0.4;
 }
 
 /* Each room color as a little rug on its own background */
@@ -2334,6 +2342,7 @@ body:has(.er-page[data-room='cocoa']) {
 
 .er-lobby-wait {
   text-align: center;
+  animation: er-fade-in var(--duration-fade) ease both;
 }
 
 /* How to Play: the rules, numbered */
@@ -2926,6 +2935,21 @@ body:has(.er-page[data-room='cocoa']) {
     grid-column: 3;
     justify-content: flex-end;
   }
+}
+
+/* Two bits of text in one spot, fading from one to the other (Fill Empty Spaces with Bots) */
+.er-fade-swap {
+  display: inline-grid;
+  justify-items: inherit;
+}
+
+.er-fade-text {
+  grid-area: 1 / 1;
+  transition: opacity var(--duration-fade);
+}
+
+.er-fade-text:not([data-shown]) {
+  opacity: 0;
 }
 
 /* A button with two labels in one spot: it's as wide as the longer, whichever shows */
