@@ -44,6 +44,8 @@ export type RoomSettings = {
   price: number;
   /** How many cats sit at the table; bots fill the seats nobody's in. */
   cats: number;
+  /** Whether bots fill the empty seats. Without them, only the cats who join play. */
+  bots: boolean;
   /** Whether the game ends with a trade phase. */
   trading: boolean;
   room: RoomId;
@@ -54,6 +56,7 @@ export const DEFAULT_ROOM: RoomSettings = {
   customTheme: '',
   price: 20,
   cats: 7,
+  bots: true,
   trading: true,
   room: 'plum',
 };
@@ -67,6 +70,12 @@ export function cleanTheme(theme: string): string {
 export function cleanPrice(price: number): number {
   if (!Number.isFinite(price)) return DEFAULT_ROOM.price;
   return Math.min(PRICE_MAX_TYPED, Math.max(1, Math.round(price)));
+}
+
+/** How many cats sit at the table: the host's number, or with no bots, only the cats
+    who've joined (and you). */
+export function tableSize(settings: RoomSettings, here: string[]): number {
+  return settings.bots ? settings.cats : here.length + 1;
 }
 
 export function cleanCats(cats: number): number {

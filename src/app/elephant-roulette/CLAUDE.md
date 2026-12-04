@@ -1,10 +1,26 @@
-# Elephant Roulette
+# Elephant Roulette (shown as White Kitten)
+
+The game is called **White Kitten** on the page and in the browser tab. The code, files
+and web address still say Elephant Roulette (`/elephant-roulette`).
 
 A white elephant gift swap: 4 to 10 pixel cats in a circle, a pile of wrapped gifts in
 the middle. A proof of concept: you play against bots, who bring dummy gifts. It opens on
 its own home page (Create Game, or join a demo lobby), then a lobby where the host sets
 the game up, then your cat and gift, then the game. It's unlisted: not linked from the
 site's home page, and `noindex` (in `page.tsx`).
+
+## Who's working on this
+
+Alex's girlfriend is the one working on Elephant Roulette, not Alex, and isn't a
+developer. When talking with whoever is asking for changes here:
+
+- Keep it plain and non-technical. Describe what changed in the game (what you see and
+  what happens when you play), not how the code does it.
+- Skip code names, file names, commands and jargon unless they ask. If a technical step
+  is truly needed (like merging a pull request), say what it does and walk them through it.
+- Show changes in the browser rather than explaining them, and ask about what they want
+  the game to look and feel like rather than about implementation choices.
+- The rest of this file is for whoever writes the code; it can stay technical.
 
 - `game.ts`: the rules as a pure reducer (`legalActions`, `applyAction`). No timers or
   UI, so a server can run the same code when real players join.
@@ -31,8 +47,9 @@ site's home page, and `noindex` (in `page.tsx`).
 
 - Demo lobbies are bots; joining one, or creating a game, makes you the host. The host
   sets the theme (a guide for what to bring), the price (gifts worth it ±$5), 4 to 10
-  cats (bots fill empty seats, and the cats already in keep theirs), trading on or off,
-  and the room color. Make Host hands it to a cat in the lobby, which locks the settings
+  cats (bots fill empty seats, and the cats already in keep theirs), No Bots (only the
+  cats who join play, and the game waits for at least 4: `RoomSettings.bots`,
+  `tableSize()`), trading on or off, and the room color. Make Host hands it to a cat in the lobby, which locks the settings
   for you until you take it back (Be the Host); online, that's where it will matter.
 - A player can leave at any time (`leave` in `game.ts`; offline, only you do, through
   Exit, so only the sim plays it). The game goes on: their turn passes on, and their

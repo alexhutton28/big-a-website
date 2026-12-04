@@ -1020,6 +1020,13 @@ body:has(.art-page) {
    The stage is a square as big as the space allows; everything on it is placed in
    percentages of the stage (from ElephantRoulette.tsx) and sized from it, so the
    circle keeps its shape on any screen. */
+
+/* The Plum room's colors as they are at the root, before a room changes Hearth and Rug */
+html {
+  --er-plum: var(--color-hearth);
+  --er-plum-rug: var(--color-rug);
+}
+
 body:has(.er-page) {
   background: var(--color-hearth);
 }
@@ -1545,6 +1552,17 @@ body:has(.er-page[data-room='cocoa']) {
 
 .er-gift .er-sprite {
   transition: width var(--duration-travel) var(--ease-travel);
+}
+
+/* A gift unwrapped in the middle says what it is, under it, as it opens */
+.er-reveal-name {
+  margin-top: var(--spacing-3);
+  color: var(--color-eggnog);
+  font-size: calc(var(--er-text) * 1.3);
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 var(--color-hearth);
+  animation: er-fade-in var(--duration-fade) ease;
 }
 
 .er-gift-name {
@@ -2258,6 +2276,16 @@ body:has(.er-page[data-room='cocoa']) {
   background: var(--color-rug);
 }
 
+/* Plum's swatch keeps the palette's own Hearth and Rug, which inside a room of another
+   color are that room's (`--er-plum` is set once, at the root) */
+.er-room[data-room='plum'] {
+  background: var(--er-plum);
+}
+
+.er-room[data-room='plum'] .er-room-rug {
+  background: var(--er-plum-rug);
+}
+
 .er-room[data-room='pine'] {
   background: var(--color-pine);
 }
@@ -2291,6 +2319,10 @@ body:has(.er-page[data-room='cocoa']) {
 .er-lobby-actions {
   display: flex;
   gap: var(--spacing-3);
+}
+
+.er-lobby-wait {
+  text-align: center;
 }
 
 /* How to Play: the rules, numbered */
@@ -3141,6 +3173,21 @@ body:has(.er-page[data-room='cocoa']) {
 
 /* A second button beside the main one, quieter */
 
+/* Rock, paper and scissors when you're in a duel: a pulsing tinsel glow round their
+   edges, so it's clear they're what to press */
+.er-throw-button {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+  animation: er-throw-glow var(--duration-glow) ease-in-out infinite;
+}
+
+@keyframes er-throw-glow {
+  50% {
+    outline-color: color-mix(in srgb, var(--color-tinsel) 30%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--color-tinsel) 70%, transparent);
+  }
+}
+
 /* A button that takes the room left in its row */
 .er-button.er-grow {
   flex: 1;
@@ -3291,6 +3338,18 @@ body:has(.er-page[data-room='cocoa']) {
 .er-end {
   animation: er-end var(--duration-fade) ease
     calc(var(--duration-travel) * 2 + var(--duration-hold)) both;
+}
+
+/* Back from the history: no waiting for the prize again */
+.er-end[data-back] {
+  animation-delay: 0s;
+}
+
+/* Buy This Gift is a link dressed as a button */
+.er-end-buy {
+  color: var(--color-eggnog);
+  text-align: center;
+  text-decoration: none;
 }
 
 @keyframes er-end {
@@ -3447,6 +3506,11 @@ body:has(.er-page[data-room='cocoa']) {
 
   .er-banner {
     animation: er-fade var(--duration-banner) forwards;
+  }
+
+  /* The throw buttons keep their glow, steady */
+  .er-throw-button {
+    animation: none;
   }
 }
 

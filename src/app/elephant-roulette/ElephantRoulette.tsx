@@ -79,7 +79,14 @@ import {
   nextSettle,
 } from './draw';
 import { Cat, GiftItemSprite, RIBBONS, SHAPE_NAMES, WRAPS, WrappedGift } from './sprites';
-import { type RoomSettings, DEFAULT_ROOM, DEMO_LOBBIES, budget, themeName } from './rooms';
+import {
+  type RoomSettings,
+  DEFAULT_ROOM,
+  DEMO_LOBBIES,
+  budget,
+  tableSize,
+  themeName,
+} from './rooms';
 import { HomeScreen, LobbyScreen, HowToPlay } from './Lobby';
 
 /** How long a gift takes to travel to the cat who chose it. Matches `duration-travel`. */
@@ -372,7 +379,7 @@ const botIds = (players: Player[]) => players.filter((p) => p.isBot).map((p) => 
     is the room's, with the default cat in your seat until you start. */
 function waitingGame(stage: Stage, room: Room): Game {
   const random = seeded(7);
-  const players = tablePlayers(room.settings.cats, DEFAULT_PROFILE, room.here);
+  const players = tablePlayers(tableSize(room.settings, room.here), DEFAULT_PROFILE, room.here);
   return {
     state: newGame(players, random),
     tastes: makeTastes(botIds(players), random),
@@ -495,7 +502,7 @@ export default function ElephantRoulette() {
   // then, the room's table with you as you've set yourself up
   const room = game.room;
   const tableBeforeStart = useMemo(
-    () => tablePlayers(room.settings.cats, profile, room.here),
+    () => tablePlayers(tableSize(room.settings, room.here), profile, room.here),
     [room, profile]
   );
   const players = game.stage === 'playing' ? game.state.players : tableBeforeStart;
@@ -516,6 +523,9 @@ export default function ElephantRoulette() {
   const [menu, setMenu] = useState<'main' | 'settings' | 'exit' | null>(null);
   /** Whether How to Play is open. */
   const [help, setHelp] = useState(false);
+  /** Whether the game-over box has been put away for the history once, so it comes
+      straight back rather than waiting for the prize again. */
+  const [endBack, setEndBack] = useState(false);
   /** Changes the room (in the lobby, where the host sets it up). */
   const setRoom = (next: Room) => setGame((g) => waitingGame(g.stage, next));
   /** Whether the history is opened up big. */
@@ -631,6 +641,7 @@ export default function ElephantRoulette() {
     setMenu(null);
     setLogOpen(false);
     setHelp(false);
+    setEndBack(false);
     setGame(waitingGame(stage, room));
   };
   // Another game in the same room, with your cat and gift as they were
@@ -1383,7 +1394,8 @@ export default function ElephantRoulette() {
                     <button
                       key={t}
                       type="button"
-                      className="er-button er-button-quiet"
+                      // They glow, so it's clear they're what to press
+                      className="er-button er-button-quiet er-throw-button"
                       onClick={() =>
                         drawAct({ kind: 'throw', player: YOU, throw: t, at: Date.now() })
                       }
@@ -1447,9 +1459,11 @@ export default function ElephantRoulette() {
       {help && <HowToPlay onClose={() => setHelp(false)} />}
 
       {/* At the end: what you went home with, and where to go next */}
-      {over && yourGift && (
+      {/* Out of the way while the history is open; it comes straight back after */}
+      {over && yourGift && !logOpen && (
         <div
           className="er-menu-backdrop er-end"
+          data-back={endBack ? '' : undefined}
           // It takes focus once it has come up, for keyboards
           onAnimationEnd={(e) => {
             if (e.target === e.currentTarget)
@@ -1472,8 +1486,29 @@ export default function ElephantRoulette() {
             <p className="er-end-text">
               You went home with the <GiftName item={yourGift.item} />!
             </p>
+            {/* Whoever brought it gave a link: where to buy one of your own */}
+            {yourGift.item.link && (
+              <a
+                className="er-button er-button-quiet er-end-buy"
+                href={yourGift.item.link}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+              >
+                Buy This Gift
+              </a>
+            )}
             <button type="button" className="er-button" onClick={playAgain}>
               Play Again
+            </button>
+            <button
+              type="button"
+              className="er-button er-button-quiet"
+              onClick={() => {
+                setEndBack(true);
+                setLogOpen(true);
+              }}
+            >
+              History Log
             </button>
             <button type="button" className="er-button er-button-quiet" onClick={goHome}>
               Back to Home
@@ -1851,6 +1886,8 @@ function GiftButton({
       )}
       {yours && <span className="er-tag">Yours</span>}
       {named && open && <span className="er-gift-name">{item.name}</span>}
+      {/* Unwrapped in the middle: what it is, under it */}
+      {reveal && open && <span className="er-reveal-name">{item.name}</span>}
     </button>
   );
 }

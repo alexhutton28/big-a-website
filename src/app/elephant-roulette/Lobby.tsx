@@ -22,6 +22,7 @@ import {
   cleanCats,
   cleanPrice,
   cleanTheme,
+  tableSize,
   themeName,
 } from './rooms';
 import { Cat, WrappedGift } from './sprites';
@@ -65,7 +66,7 @@ export function HomeScreen({
           <span className="er-home-gift" aria-hidden="true">
             <WrappedGift wrap={0} shape={0} className="er-sprite" />
           </span>
-          <h1 className="er-home-title">Elephant Roulette</h1>
+          <h1 className="er-home-title">White Kitten</h1>
           <p className="er-home-line">Bring a gift, open one, steal a better one.</p>
           <div className="er-home-actions">
             <button type="button" className="er-button er-grow" onClick={onCreate}>
@@ -154,7 +155,10 @@ export function LobbyScreen({
   onHelp: () => void;
 }) {
   const youHost = host === null;
-  const fillers = settings.cats - 1 - here.length;
+  const size = tableSize(settings, here);
+  const fillers = settings.bots ? size - 1 - here.length : 0;
+  // With no bots, the game waits for enough cats to join
+  const short = size < MIN_CATS;
   return (
     <div className="er-screen">
       <div className="er-screen-inner">
@@ -186,7 +190,10 @@ export function LobbyScreen({
           <h2 id="er-here-title" className="er-section-title">
             Cats Here{' '}
             <span className="er-quiet">
-              {here.length + 1} of {settings.cats}
+              {/* With no bots there's no set number: it's whoever joins */}
+              {settings.bots
+                ? `${here.length + 1} of ${size}`
+                : `${here.length + 1} ${here.length ? 'cats' : 'cat'}`}
             </span>
           </h2>
           <ul className="er-here-list">
@@ -236,10 +243,16 @@ export function LobbyScreen({
           <button type="button" className="er-button er-button-quiet" onClick={onLeave}>
             Leave
           </button>
-          <button type="button" className="er-button er-grow" onClick={onNext}>
+          <button type="button" className="er-button er-grow" onClick={onNext} disabled={short}>
             Next: Your Gift
           </button>
         </div>
+        {short && (
+          <p className="er-settings-hint er-lobby-wait" aria-live="polite">
+            Waiting for at least {MIN_CATS} cats to join. Turn off No Bots to fill the empty seats
+            with bots.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -359,7 +372,8 @@ function RoomSettingsPanel({
               type="button"
               className="er-stepper-button"
               aria-label="Fewer cats"
-              disabled={settings.cats <= minCats}
+              // With no bots, the table is whoever joins
+              disabled={!settings.bots || settings.cats <= minCats}
               onClick={() => set({ cats: cleanCats(settings.cats - 1) })}
             >
               −
@@ -371,16 +385,29 @@ function RoomSettingsPanel({
               type="button"
               className="er-stepper-button"
               aria-label="More cats"
-              disabled={settings.cats >= MAX_CATS}
+              disabled={!settings.bots || settings.cats >= MAX_CATS}
               onClick={() => set({ cats: cleanCats(settings.cats + 1) })}
             >
               +
             </button>
           </div>
           <p className="er-settings-hint">
-            Current game {MIN_CATS} to {MAX_CATS} players. Bots fill empty seats.
+            Current game {MIN_CATS} to {MAX_CATS} players.{' '}
+            {settings.bots ? 'Bots fill empty seats.' : 'Only the cats who join play.'}
           </p>
         </div>
+
+        <label className="er-toggle">
+          <input
+            className="er-toggle-input"
+            type="checkbox"
+            role="switch"
+            checked={!settings.bots}
+            onChange={(e) => set({ bots: !e.target.checked })}
+          />
+          <span className="er-toggle-track" aria-hidden="true" />
+          No Bots
+        </label>
 
         <label className="er-toggle">
           <input
@@ -418,12 +445,13 @@ function RoomSettingsPanel({
 }
 
 const RULES: ReactNode[] = [
-  'Everyone brings a wrapped gift, and they all go in a pile in the middle.',
-  'Grab a card to draw when you go. Grab the same card as someone at the same moment and you play rock paper scissors for it.',
+  'Everyone selects a gift to bring to the game.',
+  'Draw a card to determine turn order. If two players grab a card at the same time, you play rock paper scissors for it.',
   'On your turn, open a wrapped gift or steal an opened one. If yours is stolen, you go next, but you can’t take it straight back.',
   'A gift is frozen once it’s been stolen three times.',
-  'Once everyone has a gift, whoever went first can swap with anyone, or keep theirs.',
-  'If trading is on, offer your gift for an open cat’s, and you swap when they accept.',
+  'Once everyone has selected a gift, the first player can choose to swap with anyone.',
+  'If trading is on, offer your gift to another player who’s open to trading to swap gifts, or accept other players’ offers.',
+  'If you like your selected gift, you can choose to purchase that item.',
 ];
 
 /** The rules, in a box over the page. */
