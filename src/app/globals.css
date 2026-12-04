@@ -1073,6 +1073,9 @@ body:has(.er-page[data-room='cocoa']) {
   /* The menu button in the top corner */
   --er-menu-size: 36px;
 
+  /* A bottom-bar button: its 18px text at 1.2 line height, padding, and its 4px edge */
+  --er-button-height: calc(18px * 1.2 + var(--spacing-2) * 2 + 4px);
+
   /* The whole screen: there's no site header here. Clear of the iPhone notch */
   height: 100dvh;
   padding-top: env(safe-area-inset-top);
@@ -2848,11 +2851,16 @@ body:has(.er-page[data-room='cocoa']) {
   background: var(--color-rug);
 }
 
+/* The buttons always have their own row under the emotes, kept a button tall even when
+   there are none, so the bar (and the table above it) stays the same size as buttons
+   come and go */
 .er-actions {
   display: flex;
+  flex-basis: 100%;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--spacing-2);
+  min-height: var(--er-button-height);
 }
 
 @media (width >= 64rem) {
@@ -3154,6 +3162,7 @@ body:has(.er-page[data-room='cocoa']) {
   font: inherit;
   font-size: 18px;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
 }
 

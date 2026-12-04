@@ -2375,20 +2375,6 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
             onChange={(i) => set({ icon: ICONS[i].sprite })}
           />
           <OptionRow
-            legend="Wrapping"
-            name="wrap"
-            value={draft.wrap}
-            options={WRAPS.map((w) => ({ label: w.name, swatch: w.wrap }))}
-            onChange={(wrap) => set({ wrap })}
-          />
-          <OptionRow
-            legend="Ribbon"
-            name="ribbon"
-            value={draft.ribbon}
-            options={RIBBONS.map((r) => ({ label: r.name, swatch: r.color }))}
-            onChange={(ribbon) => set({ ribbon })}
-          />
-          <OptionRow
             legend="Box"
             name="shape"
             value={draft.shape}
@@ -2404,6 +2390,20 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
               ),
             }))}
             onChange={(shape) => set({ shape })}
+          />
+          <OptionRow
+            legend="Wrapping"
+            name="wrap"
+            value={draft.wrap}
+            options={WRAPS.map((w) => ({ label: w.name, swatch: w.wrap }))}
+            onChange={(wrap) => set({ wrap })}
+          />
+          <OptionRow
+            legend="Ribbon"
+            name="ribbon"
+            value={draft.ribbon}
+            options={RIBBONS.map((r) => ({ label: r.name, swatch: r.color }))}
+            onChange={(ribbon) => set({ ribbon })}
           />
         </div>
       </div>

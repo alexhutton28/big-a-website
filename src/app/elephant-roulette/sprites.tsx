@@ -96,8 +96,11 @@ const LONG_HAIR_CAT: Grid = [
   '..oooooooooooooo..',
 ];
 
-/** An accessory drawn for the 16-pixel cat, padded to sit on the wider long-haired one. */
+/** A grid drawn 16 pixels wide, padded with a blank pixel each side to the long-haired
+    cat's 18. Every cat is drawn 18 wide, so a box holding a cat stays the same size
+    whichever fur it has. */
 const widen = (grid: Grid): Grid => grid.map((row) => `.${row}.`);
+const SHORT_HAIR_CAT = widen(CAT);
 
 // Accessories, drawn over the cat on the same 16 by 16 grid
 const BLANK = '................';
@@ -139,11 +142,9 @@ export function Cat({ look, className }: { look: CatLook; className?: string }) 
   const long = FURS[look.fur] === 'Long';
   return (
     <PixelSprite
-      grid={long ? LONG_HAIR_CAT : CAT}
+      grid={long ? LONG_HAIR_CAT : SHORT_HAIR_CAT}
       className={className}
-      overlay={
-        accessory ? (long ? { ...accessory, grid: widen(accessory.grid) } : accessory) : undefined
-      }
+      overlay={accessory ? { ...accessory, grid: widen(accessory.grid) } : undefined}
       colors={{
         o: OUTLINE,
         f: coat.fur,
