@@ -1240,6 +1240,22 @@ export default function ElephantRoulette() {
                   />
                 ))}
 
+              {/* Like Trading Time!, a banner pops up when it's your turn (a new one each turn)
+              and when you have to throw (a new one each round of throws) */}
+              {yourTurn &&
+                !revealing &&
+                !landing &&
+                (state.phase === 'main' || state.phase === 'final') && (
+                  <p key={`turn:${state.log.length}`} className="er-banner" aria-hidden="true">
+                    Your Turn!
+                  </p>
+                )}
+              {stage === 'drawing' && draw && mustThrow(draw, YOU) && (
+                <p key={`throw:${roundKey}`} className="er-banner" aria-hidden="true">
+                  Rock Paper Scissors!
+                </p>
+              )}
+
               {/* As trading starts, a banner pops up in the middle (now clear of the pile) and
               fades while the gifts glide out to their trading spots */}
               {trading && state.phase === 'trade' && (

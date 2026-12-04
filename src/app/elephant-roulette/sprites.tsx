@@ -5,6 +5,7 @@
 import type { CSSProperties } from 'react';
 import { COATS, EYES, FURS, MARKINGS, type CatLook } from './cats';
 import { DEFAULT_RIBBONS } from './gifts';
+import type { ThemeId } from './rooms';
 
 type Grid = string[];
 type Colors = Record<string, string>;
@@ -508,4 +509,24 @@ const ITEM_SPRITES: Record<string, { grid: Grid; colors: Colors }> = {
 export function GiftItemSprite({ sprite, className }: { sprite: string; className?: string }) {
   const art = ITEM_SPRITES[sprite];
   return <PixelSprite grid={art.grid} colors={art.colors} className={className} />;
+}
+
+// Each theme's little icon, 7 by 7, drawn in the text's own color (x): a star for Anything
+// Goes, a ball for Sports, a palette for Art, a plane for Travel and a pencil for Other
+const THEME_ICONS: Record<ThemeId, Grid> = {
+  anything: ['...x...', '..xxx..', 'xxxxxxx', '.xxxxx.', '..xxx..', '.xx.xx.', '.x...x.'],
+  sports: ['..xxx..', '.x.x.x.', 'x..x..x', 'xxxxxxx', 'x..x..x', '.x.x.x.', '..xxx..'],
+  art: ['..xxxx.', '.xxxxxx', 'xx.xx.x', 'xxxxxxx', 'xx..xxx', 'xxx.xx.', '.xxxx..'],
+  travel: ['...x...', '...x...', '.xxxxx.', 'xxxxxxx', '...x...', '..xxx..', '.xx.xx.'],
+  other: ['.....xx', '....x.x', '...x.x.', '..x.x..', '.x.x...', 'xxx....', 'xx.....'],
+};
+
+export function ThemeIcon({ theme }: { theme: ThemeId }) {
+  return (
+    <PixelSprite
+      grid={THEME_ICONS[theme]}
+      colors={{ x: 'currentColor' }}
+      className="er-theme-icon"
+    />
+  );
 }

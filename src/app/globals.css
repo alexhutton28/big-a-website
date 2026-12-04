@@ -1076,6 +1076,9 @@ body:has(.er-page[data-room='cocoa']) {
   /* A bottom-bar button: its 18px text at 1.2 line height, padding, and its 4px edge */
   --er-button-height: calc(18px * 1.2 + var(--spacing-2) * 2 + 4px);
 
+  /* An emote button in the bottom bar */
+  --er-emote-size: 42px;
+
   /* The whole screen: there's no site header here. Clear of the iPhone notch */
   height: 100dvh;
   padding-top: env(safe-area-inset-top);
@@ -2018,8 +2021,18 @@ body:has(.er-page[data-room='cocoa']) {
   stroke-width: 0.8;
 }
 
+/* A theme's little pixel icon, in its text's color, before its name */
+.er-theme-icon {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
 /* A theme's stamp, in its own color */
 .er-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
   padding: var(--spacing-1) var(--spacing-3);
   background: var(--color-tinsel);
   color: var(--color-hearth);
@@ -2053,6 +2066,13 @@ body:has(.er-page[data-room='cocoa']) {
   padding: var(--spacing-4);
   background: var(--color-eggnog);
   color: var(--color-hearth);
+}
+
+.er-invite-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
 }
 
 .er-invite-host {
@@ -2680,6 +2700,9 @@ body:has(.er-page[data-room='cocoa']) {
 
 .er-option {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
   padding: var(--spacing-2) var(--spacing-3);
   border: 2px solid transparent;
   background: var(--color-rug);
@@ -2848,6 +2871,7 @@ body:has(.er-page[data-room='cocoa']) {
 .er-bar {
   position: relative;
   z-index: 3;
+  align-self: end;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -2858,19 +2882,43 @@ body:has(.er-page[data-room='cocoa']) {
   background: var(--color-rug);
 }
 
-/* The buttons always have their own row under the emotes, kept a button tall even when
-   there are none, so the bar (and the table above it) stays the same size as buttons
-   come and go */
+/* The table sits above room for the bar at its tallest (the emotes, then on phones and
+   narrow windows a row of buttons under them), so it stays put as buttons come and go.
+   The bar sits at the bottom of that room, only as tall as what's in it */
+.er-page:has(> .er-bar) {
+  grid-template-rows:
+    1fr
+    calc(
+      var(--spacing-3) * 2 + var(--er-emote-size) + var(--spacing-2) + var(--er-button-height) +
+        env(safe-area-inset-bottom)
+    );
+}
+
+/* The buttons get their own row under the emotes, only while there are any: the bar is
+   just the emotes until then */
 .er-actions {
   display: flex;
   flex-basis: 100%;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--spacing-2);
-  min-height: var(--er-button-height);
+}
+
+.er-actions:empty {
+  display: none;
 }
 
 @media (width >= 64rem) {
+  /* From b10 the buttons sit beside the emotes, so the bar is one row either way */
+  .er-page:has(> .er-bar) {
+    grid-template-rows:
+      1fr
+      calc(
+        var(--spacing-3) * 2 + max(var(--er-emote-size), var(--er-button-height)) +
+          env(safe-area-inset-bottom)
+      );
+  }
+
   .er-bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -3132,8 +3180,8 @@ body:has(.er-page[data-room='cocoa']) {
 }
 
 .er-emote-button {
-  width: 42px;
-  height: 42px;
+  width: var(--er-emote-size);
+  height: var(--er-emote-size);
   position: relative;
   display: grid;
   place-items: center;
@@ -3435,6 +3483,76 @@ body:has(.er-page[data-room='cocoa']) {
   gap: var(--spacing-3);
   font-size: 16px;
   cursor: pointer;
+}
+
+.er-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+/* A little i in a circle that shows what a setting means in a pop-up above it: tapping
+   it opens the pop-up, and hovering shows it too. The button reaches past the circle so
+   it's still easy to tap. */
+.er-info-wrap {
+  position: relative;
+  display: flex;
+}
+
+.er-info {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1.5px solid var(--color-ash);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ash);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.er-info::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--spacing-1) * -1);
+}
+
+.er-info:hover,
+.er-info[aria-expanded='true'] {
+  border-color: var(--color-tinsel);
+  color: var(--color-tinsel);
+}
+
+.er-info:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+/* Like the gifts' hover names: hearth with eggnog text */
+.er-info-pop {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--spacing-4) * -1);
+  bottom: calc(100% + var(--spacing-2));
+  width: min(280px, 80vw);
+  margin: 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: var(--color-hearth);
+  color: var(--color-eggnog);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.er-info-wrap:has(.er-info:hover) .er-info-pop {
+  display: block;
 }
 
 .er-toggle-input {

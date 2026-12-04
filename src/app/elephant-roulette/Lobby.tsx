@@ -25,7 +25,7 @@ import {
   tableSize,
   themeName,
 } from './rooms';
-import { Cat, WrappedGift } from './sprites';
+import { Cat, ThemeIcon, WrappedGift } from './sprites';
 
 /** An empty seat: a cat's outline. */
 function EmptySeat() {
@@ -40,6 +40,7 @@ function EmptySeat() {
 function ThemeStamp({ settings }: { settings: RoomSettings }) {
   return (
     <span className="er-stamp" data-theme={settings.theme}>
+      <ThemeIcon theme={settings.theme} />
       {themeName(settings)}
     </span>
   );
@@ -167,17 +168,19 @@ export function LobbyScreen({
         {/* What the game is: its theme, name and what to bring */}
         <section className="er-invite" aria-labelledby="er-lobby-title">
           <span className="er-tag-row">
-            <ThemeStamp settings={settings} />
-            <span className="er-invite-host">
-              {youHost ? 'Hosted by you' : `Hosted by ${host}`}
+            <span className="er-invite-tags">
+              <ThemeStamp settings={settings} />
+              <span className="er-invite-host">
+                {youHost ? 'Hosted by you' : `Hosted by ${host}`}
+              </span>
             </span>
+            <span className="er-tag-price">${settings.price}</span>
           </span>
           <h1 id="er-lobby-title" className="er-invite-title">
             {name}
           </h1>
           <p className="er-invite-text">
             Everyone brings a wrapped gift. Take turns opening one or stealing someone else&rsquo;s.
-            Theme: {themeName(settings)}, worth {budget(settings.price)}.
           </p>
         </section>
 
@@ -244,8 +247,7 @@ export function LobbyScreen({
         </div>
         {short && (
           <p className="er-settings-hint er-lobby-wait" aria-live="polite">
-            Waiting for at least {MIN_CATS} cats to join. Turn off No Bots to fill the empty seats
-            with bots.
+            Waiting for at least {MIN_CATS} cats to join, or turn on Fill Empty Spaces with Bots.
           </p>
         )}
       </div>
@@ -272,6 +274,27 @@ function RoomSettingsPanel({
   // The price as it's being typed: it can be empty for a moment, and the slider follows
   // it once it's a number
   const [priceText, setPriceText] = useState(String(settings.price));
+  // Whether the pop-up on what trading is shows (it also shows while the i is hovered).
+  // A tap anywhere else or Escape closes it.
+  const [tradeInfo, setTradeInfo] = useState(false);
+  const tradeInfoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!tradeInfo) return;
+    const close = (e: Event) => {
+      if (
+        e instanceof KeyboardEvent
+          ? e.key === 'Escape'
+          : !tradeInfoRef.current?.contains(e.target as Node)
+      )
+        setTradeInfo(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [tradeInfo]);
   const setPrice = (price: number) => {
     setPriceText(String(price));
     set({ price });
@@ -302,6 +325,7 @@ function RoomSettingsPanel({
                   checked={settings.theme === theme.id}
                   onChange={() => set({ theme: theme.id })}
                 />
+                <ThemeIcon theme={theme.id} />
                 {theme.name}
               </label>
             ))}
@@ -397,24 +421,42 @@ function RoomSettingsPanel({
             className="er-toggle-input"
             type="checkbox"
             role="switch"
-            checked={!settings.bots}
-            onChange={(e) => set({ bots: !e.target.checked })}
+            checked={settings.bots}
+            onChange={(e) => set({ bots: e.target.checked })}
           />
           <span className="er-toggle-track" aria-hidden="true" />
-          No Bots
+          Fill Empty Spaces with Bots
         </label>
 
-        <label className="er-toggle">
-          <input
-            className="er-toggle-input"
-            type="checkbox"
-            role="switch"
-            checked={settings.trading}
-            onChange={(e) => set({ trading: e.target.checked })}
-          />
-          <span className="er-toggle-track" aria-hidden="true" />
-          Trading After the Last Swap
-        </label>
+        <div className="er-toggle-row">
+          <label className="er-toggle">
+            <input
+              className="er-toggle-input"
+              type="checkbox"
+              role="switch"
+              checked={settings.trading}
+              onChange={(e) => set({ trading: e.target.checked })}
+            />
+            <span className="er-toggle-track" aria-hidden="true" />
+            Trading After the Last Swap
+          </label>
+          <div className="er-info-wrap" ref={tradeInfoRef}>
+            <button
+              type="button"
+              className="er-info"
+              aria-label="What's trading?"
+              aria-expanded={tradeInfo}
+              aria-controls="er-trade-info"
+              onClick={() => setTradeInfo((open) => !open)}
+            >
+              i
+            </button>
+            <p id="er-trade-info" className="er-info-pop" role="status" hidden={!tradeInfo}>
+              Once every cat has a gift, anyone can offer to swap gifts with another cat. A swap
+              only happens if both say yes, and the game ends when everyone is done trading.
+            </p>
+          </div>
+        </div>
 
         <fieldset className="er-option-row">
           <legend className="er-field-label">Room Color</legend>

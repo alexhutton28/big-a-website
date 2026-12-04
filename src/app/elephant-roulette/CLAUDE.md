@@ -47,7 +47,7 @@ developer. When talking with whoever is asking for changes here:
 
 - Demo lobbies are bots; joining one, or creating a game, makes you the host. The host
   sets the theme (a guide for what to bring), the price (gifts worth it ±$5), 4 to 10
-  cats (bots fill empty seats, and the cats already in keep theirs), No Bots (only the
+  cats (bots fill empty seats, and the cats already in keep theirs), Fill Empty Spaces with Bots (when it's off, only the
   cats who join play, and the game waits for at least 4: `RoomSettings.bots`,
   `tableSize()`), trading on or off, and the room color. Make Host hands it to a cat in the lobby, which locks the settings
   for you until you take it back (Be the Host); online, that's where it will matter.
