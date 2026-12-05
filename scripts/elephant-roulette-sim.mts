@@ -23,6 +23,7 @@ import {
   applyAction,
   applyTrade,
   currentPlayer,
+  giftOf,
   leave,
   newGame,
   presentPlayers,
@@ -136,6 +137,8 @@ for (let n = 0; n < GAMES; n++) {
     state = next;
     if (++moves > 200) throw new Error('The game looped');
   }
+  if (presentPlayers(state).some((p) => !giftOf(state, p.id)))
+    throw new Error('The turns ended with a cat still in holding no gift');
   longestGame = Math.max(longestGame, moves);
   steals += state.log.filter((e) => e.kind === 'steal').length;
 

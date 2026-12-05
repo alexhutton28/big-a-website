@@ -261,12 +261,14 @@ export function leave(state: GameState, player: PlayerId): GameState {
   // takes one with them. So does a player who stole and left before the one they stole
   // from moved: that cat's move finishes the place, which is now the next player's.
   // And a player who leaves while it's their turn after a steal doesn't hand the turn
-  // back to whoever stole from them: that place is done, and the order moves on
+  // back to whoever stole from them: that place is done, and the order moves on. If the
+  // place was their own, dropping it from the order already moves on, so the next cat
+  // isn't skipped (they'd end up with no gift)
   const stolenFromThem = state.stolenFrom === player;
   let turn = state.turn;
   if (at >= 0 && at < state.turn) turn -= 1;
   else if (at === state.turn && state.stolenFrom !== null && !stolenFromThem) turn -= 1;
-  if (stolenFromThem) turn += 1;
+  if (stolenFromThem && at !== state.turn) turn += 1;
   return afterTurns({
     ...base,
     order,

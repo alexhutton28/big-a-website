@@ -106,8 +106,11 @@ developer. When talking with whoever is asking for changes here:
 - **Run it:** `npm run dev`, then `/elephant-roulette`. After changing the rules
   (`game.ts`, `draw.ts`, `bots.ts`), run `npm run sim:elephant-roulette`: 2,000 bot-only
   games of 4 to 10 cats, some leaving partway, that throw on a stalled draw, an illegal
-  move, a loop, or a bad ending (a cat still in without one gift, or leftovers that
-  don't match the leavers).
+  move, a loop, a cat still in with no gift once the turns are over, or a bad ending (a
+  cat still in without one gift, or leftovers that don't match the leavers). A cat with
+  no gift can't trade or go done, so trading never ends: that's how a turn skipped by
+  `leave` used to show up (a cat stolen from who left on its own place skipped the next
+  cat in the order).
 - **The page's clocks:** rules take time as `at`, but for now the page runs the
   countdowns (`useCountdown` for slow turns and quiet trading; the throw limit and the
   deal ticks in effects). Online, the server should own them (issue #81).
