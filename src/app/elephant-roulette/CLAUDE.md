@@ -28,7 +28,7 @@ developer. When talking with whoever is asking for changes here:
 - `gifts.ts`: the gift you bring (a draft with a name, optional link, icon, wrapping,
   ribbon and box, saved in localStorage as `elephant-roulette-gift` and parsed strictly, since it
   will later come from other players: links must be http(s) web addresses) and the
-  bots' dummy gifts (12). `THEME_ICONS` adds three icons for Sports, Art and Travel that only you can pick, and `iconsFor()` puts the game's theme's first. `appeal` only steers the bots; a brought gift counts as 8.
+  bots' dummy gifts (12). `THEME_ICONS` adds three icons for Sports, Art and Travel that only you can pick, and `iconsFor()` puts the game's theme's first. The setup panel shows two rows of them (`IconRow` measures how many fit) and a + that opens `IconPicker` with every icon and a search by name. `appeal` only steers the bots; a brought gift counts as 8.
 - `draw.ts`: drawing the turn order as a pure reducer, like `game.ts`.
 - `cats.ts`: how a cat looks (coat, fur length, markings, eyes, accessory) and your name, with a
   strict parser: the profile is saved in localStorage (`elephant-roulette-profile`) and

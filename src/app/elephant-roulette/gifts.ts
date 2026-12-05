@@ -36,7 +36,7 @@ export const GIFTS: GiftItem[] = [
   dummy('Catnip Mouse', 9, 'mouse'),
 ];
 
-type Icon = { sprite: string; label: string };
+export type Icon = { sprite: string; label: string };
 
 /** Icons for the themes with things of their own to bring. Only you pick these: the
     bots' gifts are `GIFTS`. */

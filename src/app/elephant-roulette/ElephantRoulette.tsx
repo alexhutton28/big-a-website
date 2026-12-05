@@ -49,6 +49,7 @@ import {
   type Bring,
   type GiftDraft,
   type GiftItem,
+  type Icon,
   DEFAULT_DRAFT,
   GIFT_LINK_MAX,
   GIFT_NAME_MAX,
@@ -549,6 +550,8 @@ export default function ElephantRoulette() {
   const [menu, setMenu] = useState<'main' | 'settings' | 'exit' | null>(null);
   /** Whether How to Play is open. */
   const [help, setHelp] = useState(false);
+  /** Whether the pop-up with every gift icon is open. */
+  const [iconPicker, setIconPicker] = useState(false);
   /** Whether the game-over box has been put away for the history once, so it comes
       straight back rather than waiting for the prize again. */
   const [endBack, setEndBack] = useState(false);
@@ -1406,7 +1409,12 @@ export default function ElephantRoulette() {
             {stage === 'setup' && (
               <div className="er-picker">
                 <CatEditor profile={profile} onChange={updateProfile} />
-                <GiftEditor draft={draft} theme={room.settings.theme} onChange={updateDraft} />
+                <GiftEditor
+                  draft={draft}
+                  theme={room.settings.theme}
+                  onChange={updateDraft}
+                  onMoreIcons={() => setIconPicker(true)}
+                />
                 {/* Start sits with the setup it starts from. A gift is always picked, so it
                 only waits on a link that isn't a web address */}
                 <div className="er-picker-foot">
@@ -1638,6 +1646,20 @@ export default function ElephantRoulette() {
       )}
 
       {help && <HowToPlay onClose={() => setHelp(false)} />}
+
+      {/* Every icon, to search through, from the plus at the end of the icon rows. Out
+      here, since the setup panel would hold it inside itself */}
+      {iconPicker && stage === 'setup' && (
+        <IconPicker
+          icons={iconsFor(room.settings.theme)}
+          value={draft.icon}
+          onPick={(icon) => {
+            updateDraft({ ...draft, icon });
+            setIconPicker(false);
+          }}
+          onClose={() => setIconPicker(false)}
+        />
+      )}
 
       {/* At the end: what you went home with, and where to go next */}
       {/* Out of the way while the history is open; it comes straight back after */}
@@ -2667,11 +2689,14 @@ function GiftEditor({
   draft,
   theme,
   onChange,
+  onMoreIcons,
 }: {
   draft: GiftDraft;
   /** The game's theme: its own icons come first. */
   theme: ThemeId;
   onChange: (d: GiftDraft) => void;
+  /** Opens the pop-up with every icon. */
+  onMoreIcons: () => void;
 }) {
   const set = (change: Partial<GiftDraft>) => onChange({ ...draft, ...change });
   const icons = iconsFor(theme);
@@ -2735,15 +2760,11 @@ function GiftEditor({
           </div>
         </div>
         <div className="er-gift-choices">
-          <OptionRow
-            legend="Icon"
-            name="icon"
-            value={icons.findIndex((i) => i.sprite === draft.icon)}
-            options={icons.map((i) => ({
-              label: i.label,
-              art: <GiftItemSprite sprite={i.sprite} className="er-sprite" />,
-            }))}
-            onChange={(i) => set({ icon: icons[i].sprite })}
+          <IconRow
+            icons={icons}
+            value={draft.icon}
+            onChange={(icon) => set({ icon })}
+            onMore={onMoreIcons}
           />
           <OptionRow
             legend="Box"
@@ -2834,6 +2855,146 @@ function OptionRow({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+/** The icon choices: two rows of them, ending in a plus that opens every icon to
+    search. The icon you picked always shows, in the last spot if it would be hidden. */
+function IconRow({
+  icons,
+  value,
+  onChange,
+  onMore,
+}: {
+  icons: Icon[];
+  value: string;
+  onChange: (sprite: string) => void;
+  onMore: () => void;
+}) {
+  // How many tiles fit in a row, measured, since it changes with the panel's width
+  const [perRow, setPerRow] = useState(ICONS_PER_ROW_GUESS);
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const observer = new ResizeObserver(() => {
+      const tile = row.firstElementChild as HTMLElement | null;
+      if (!tile) return;
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      setPerRow(Math.max(2, Math.floor((row.clientWidth + gap) / (tile.offsetWidth + gap))));
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
+  const room = perRow * 2 - 1;
+  const shown = icons.slice(0, room);
+  const picked = icons.find((i) => i.sprite === value);
+  if (picked && !shown.includes(picked)) shown[shown.length - 1] = picked;
+  return (
+    <fieldset className="er-option-row">
+      <legend className="er-field-label er-option-legend">Icon</legend>
+      <div className="er-options" ref={rowRef}>
+        {shown.map((icon) => (
+          <label key={icon.sprite} className="er-option er-option-art" title={icon.label}>
+            <input
+              type="radio"
+              name="er-icon"
+              checked={value === icon.sprite}
+              onChange={() => onChange(icon.sprite)}
+            />
+            <GiftItemSprite sprite={icon.sprite} className="er-sprite" />
+            <span className="er-sr-only">{icon.label}</span>
+          </label>
+        ))}
+        <button
+          type="button"
+          className="er-option er-option-art er-option-more"
+          title="More icons"
+          aria-label="More icons"
+          aria-haspopup="dialog"
+          onClick={onMore}
+        >
+          +
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+/** Before the icon rows are measured: a row on a desktop panel. */
+const ICONS_PER_ROW_GUESS = 10;
+
+/** Every gift icon in a pop-up, with a search over their names. Picking one closes it. */
+function IconPicker({
+  icons,
+  value,
+  onPick,
+  onClose,
+}: {
+  icons: Icon[];
+  value: string;
+  onPick: (sprite: string) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const words = query.trim().toLowerCase();
+  const found = icons.filter((i) => i.label.toLowerCase().includes(words));
+  return (
+    <div
+      className="er-menu-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="er-menu er-icon-picker"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="er-icon-picker-title"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose();
+        }}
+      >
+        <h2 id="er-icon-picker-title" className="er-menu-title">
+          Choose an Icon
+        </h2>
+        <label className="er-field">
+          <span className="er-sr-only">Search icons</span>
+          <input
+            type="search"
+            value={query}
+            placeholder="Search icons"
+            autoComplete="off"
+            spellCheck={false}
+            // Straight to typing
+            autoFocus
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        {found.length > 0 ? (
+          <div className="er-options er-icon-grid">
+            {found.map((icon) => (
+              <button
+                key={icon.sprite}
+                type="button"
+                className="er-option er-option-art"
+                title={icon.label}
+                aria-label={icon.label}
+                aria-pressed={value === icon.sprite}
+                onClick={() => onPick(icon.sprite)}
+              >
+                <GiftItemSprite sprite={icon.sprite} className="er-sprite" />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="er-menu-note">No icons match “{query.trim()}”.</p>
+        )}
+        <button type="button" className="er-button er-button-quiet" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
   );
 }
 

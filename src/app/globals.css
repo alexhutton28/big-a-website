@@ -2883,6 +2883,36 @@ body:has(.er-page[data-room='cocoa']) {
   padding: var(--spacing-1);
 }
 
+/* Buttons among the choices: the plus that opens every icon, and the icons in it */
+button.er-option {
+  color: var(--color-eggnog);
+  font: inherit;
+}
+
+/* The plus at the end of the icon rows: a grey square */
+.er-option.er-option-more {
+  background: color-mix(in srgb, var(--color-ash) 60%, var(--color-rug));
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Every icon, in a pop-up a little wider than the menu, scrolling when it's long */
+.er-menu.er-icon-picker {
+  width: min(100%, 26rem);
+  max-height: calc(100dvh - var(--spacing-5));
+}
+
+.er-icon-grid {
+  overflow-y: auto;
+  justify-content: center;
+}
+
+/* The pop-up is rug, so its icons sit on hearth squares */
+.er-icon-grid > .er-option {
+  background: var(--color-hearth);
+}
+
 /* The setup panel on phones: everything a little tighter, and each row of choices with
    its label beside it rather than above, so the whole setup fits on one screen. From
    480px wide (the container query below) it opens back up */
@@ -3003,12 +3033,14 @@ body:has(.er-page[data-room='cocoa']) {
   border-color: color-mix(in srgb, var(--color-tinsel) 50%, transparent);
 }
 
-.er-option:has(input:checked) {
+.er-option:has(input:checked),
+.er-option[aria-pressed='true'] {
   border-color: var(--color-tinsel);
   color: var(--color-tinsel);
 }
 
-.er-option:has(input:focus-visible) {
+.er-option:has(input:focus-visible),
+button.er-option:focus-visible {
   outline: 2px solid var(--color-tinsel);
   outline-offset: 2px;
 }
