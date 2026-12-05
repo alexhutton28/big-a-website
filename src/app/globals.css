@@ -1020,19 +1020,68 @@ body:has(.art-page) {
    The stage is a square as big as the space allows; everything on it is placed in
    percentages of the stage (from ElephantRoulette.tsx) and sized from it, so the
    circle keeps its shape on any screen. */
+
+/* The Plum room's colors as they are at the root, before a room changes Hearth and Rug */
+html {
+  --er-plum: var(--color-hearth);
+  --er-plum-rug: var(--color-rug);
+}
+
 body:has(.er-page) {
   background: var(--color-hearth);
+}
+
+/* The room colors the host picks: the background and the rug (and the bar, which is
+   rug colored) swap for the room's own. Plum is the palette's own Hearth and Rug */
+body:has(.er-page[data-room='pine']) {
+  background: var(--color-pine);
+}
+
+body:has(.er-page[data-room='midnight']) {
+  background: var(--color-midnight);
+}
+
+body:has(.er-page[data-room='cocoa']) {
+  background: var(--color-cocoa);
+}
+
+.er-page[data-room='pine'] {
+  --color-hearth: var(--color-pine);
+  --color-rug: var(--color-pine-rug);
+}
+
+.er-page[data-room='midnight'] {
+  --color-hearth: var(--color-midnight);
+  --color-rug: var(--color-midnight-rug);
+}
+
+.er-page[data-room='cocoa'] {
+  --color-hearth: var(--color-cocoa);
+  --color-rug: var(--color-cocoa-rug);
 }
 
 .er-page {
   /* The feed shows three lines of 14px text at 1.5 line height */
   --er-feed-height: calc(14px * 1.5 * 3);
 
-  /* Instructions at the top run to two lines of 18px text at 1.4 line height */
-  --er-prompt-height: calc(18px * 1.4 * 2 + var(--spacing-3));
+  /* Instructions at the top: on phones 14px text at 1.3 line height, with room for
+     five lines (the narrow screen wraps them more, and an offer adds a row of buttons);
+     from b6, two lines of 18px at 1.4 plus a line for a countdown under them */
+  --er-prompt-height: calc(14px * 1.3 * 5 + var(--spacing-3));
+  --er-prompt-line: calc(14px * 1.3);
 
-  /* The site header is 62px tall, plus the iPhone notch */
-  height: calc(100dvh - 62px - env(safe-area-inset-top));
+  /* The menu button in the top corner */
+  --er-menu-size: 36px;
+
+  /* A bottom-bar button: its 18px text at 1.2 line height, padding, and its 4px edge */
+  --er-button-height: calc(18px * 1.2 + var(--spacing-2) * 2 + 4px);
+
+  /* An emote button in the bottom bar */
+  --er-emote-size: 42px;
+
+  /* The whole screen: there's no site header here. Clear of the iPhone notch */
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
   display: grid;
   grid-template-rows: 1fr auto;
   color: var(--color-eggnog);
@@ -1049,15 +1098,21 @@ body:has(.er-page) {
 
 /* During the game, the circle sits between the instructions and the feed rather than
    behind them */
-.er-stage-wrap:has(.er-feed) {
+.er-stage-wrap[data-game] {
   padding-top: var(--er-prompt-height);
   padding-bottom: var(--er-feed-height);
+}
+
+/* Trading's instructions run longer (or an offer adds a row of buttons), so they get a
+   line more; the circle shrinks to make room as the gifts glide out */
+.er-stage-wrap[data-trading] {
+  padding-top: calc(var(--er-prompt-height) + var(--er-prompt-line));
 }
 
 /* The stage and the gift picker share the space, the picker on top. The instructions
    and the feed stay out of the grid: they sit in the padding above and below the
    circle, placed against the whole area rather than the circle's cell */
-.er-stage-wrap > :not(.er-prompt, .er-feed) {
+.er-stage-wrap > :not(.er-prompt, .er-feed, .er-menu-button) {
   grid-area: 1 / 1;
 }
 
@@ -1066,14 +1121,18 @@ body:has(.er-page) {
 
   /* One pixel of the pixel art. Sprites are as many of these wide as their grid, so a
      16-pixel cat is about 10% of the stage and bigger boxes draw bigger. Sized so every
-     held gift fits inside the circle of cats, clear of them and of the pile */
-  --er-px: calc(var(--er-stage) * 0.006);
+     held gift fits inside the circle of cats, clear of them and of the pile. The page
+     sets the share (`--er-px-ratio`) smaller for big tables, and `--er-seats` */
+  --er-px: calc(var(--er-stage) * var(--er-px-ratio, 0.006));
   --er-text: clamp(12px, calc(var(--er-stage) * 0.03), 20px);
 
   /* A seat's corner tile: its text, padding and border, and how much of it sits above
      the cat's head */
   --er-tile-height: calc(var(--er-text) + var(--spacing-1) * 2 + 4px);
-  --er-tile-lift: 0.65;
+
+  /* (lower on phones, where the tiles' 12px text is big for the stage and would touch
+     the gift in front) */
+  --er-tile-lift: 0.45;
 
   position: relative;
   width: var(--er-stage);
@@ -1104,6 +1163,11 @@ body:has(.er-page) {
 .er-seat {
   position: absolute;
   transform: translate(-50%, -50%);
+}
+
+/* A cat who left the game: faded, with no tile, its seat kept so nobody moves */
+.er-seat[data-left] {
+  opacity: 0.35;
 }
 
 /* The glow under whoever's turn it is */
@@ -1172,6 +1236,10 @@ body:has(.er-page) {
 .er-seat[data-right] .er-tile {
   right: -18%;
   left: auto;
+}
+
+.er-seat[data-left] .er-tile {
+  display: none;
 }
 
 /* The number each cat drew */
@@ -1278,6 +1346,19 @@ body:has(.er-page) {
   from {
     transform: scale(0.3);
     opacity: 0;
+  }
+}
+
+/* Once the card is decided, the throw stays a moment so everyone sees how it went,
+   then fades */
+.er-throw[data-settled] {
+  animation: er-throw-gone var(--duration-fade) ease-in var(--duration-hold) forwards;
+}
+
+@keyframes er-throw-gone {
+  to {
+    opacity: 0;
+    scale: 0.6;
   }
 }
 
@@ -1432,7 +1513,8 @@ body:has(.er-page) {
   }
 }
 
-/* A gift sits with its bottom center on its point, and slides when it changes hands */
+/* A gift sits with its bottom center on its point. When it changes hands it jumps to
+   its new point and glides there along an arc (animated from ElephantRoulette.tsx) */
 .er-gift {
   position: absolute;
   z-index: 1;
@@ -1449,15 +1531,10 @@ body:has(.er-page) {
   font: inherit;
   cursor: default;
   transform: translate(-50%, -100%);
-  transition:
-    left var(--duration-travel) var(--ease-travel),
-    top var(--duration-travel) var(--ease-travel);
 }
 
 :where(.er-stage) .er-gift {
   transition:
-    left var(--duration-travel) var(--ease-travel),
-    top var(--duration-travel) var(--ease-travel),
     filter var(--duration-travel) var(--ease-travel),
     opacity var(--duration-travel) var(--ease-travel);
 }
@@ -1476,19 +1553,83 @@ body:has(.er-page) {
 /* While trading, the pile is gone, so the gifts draw bigger (the first draft's pixel
    size), each with its name under it. They grow back down when the game ends */
 :where(.er-stage[data-trading]) .er-gift {
-  --er-px: calc(var(--er-stage) * 0.0075);
+  --er-px: calc(var(--er-stage) * var(--er-px-ratio, 0.006) * var(--er-trade-scale, 1.25));
 }
 
 .er-gift .er-sprite {
   transition: width var(--duration-travel) var(--ease-travel);
 }
 
+/* A gift unwrapped in the middle says what it is, under it, as it opens */
+.er-reveal-name {
+  margin-top: var(--spacing-3);
+  color: var(--color-eggnog);
+  font-size: calc(var(--er-text) * 1.3);
+  font-weight: 600;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 var(--color-hearth);
+  animation: er-fade-in var(--duration-fade) ease;
+}
+
 .er-gift-name {
-  max-width: calc(var(--er-stage) * 0.16);
+  /* A seventh of the way round for seven cats, a little more for fewer */
+  max-width: calc(var(--er-stage) * 1.1 / var(--er-seats, 7));
   margin-top: var(--spacing-1);
   font-size: calc(var(--er-text) * 0.8);
   line-height: 1.1;
   text-align: center;
+
+  /* Fading in as the gifts reach their trading spots */
+  animation: er-fade-in var(--duration-fade) ease calc(var(--duration-travel) * 0.6) both;
+}
+
+@keyframes er-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Trading Time! in the middle of the rug as the trade phase starts, then gone */
+.er-banner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 4;
+  margin: 0;
+  color: var(--color-tinsel);
+  font-size: calc(var(--er-stage) * 0.07);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 calc(var(--er-stage) * 0.006) 0 var(--color-hearth);
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: er-banner var(--duration-banner) ease forwards;
+}
+
+@keyframes er-banner {
+  0% {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+
+  15% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+
+  25% {
+    transform: scale(1);
+  }
+
+  75% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: scale(1.05);
+    opacity: 0;
+  }
 }
 
 /* Hovering or focusing a gift says who brought it, and what it is once it's open */
@@ -1497,12 +1638,16 @@ body:has(.er-page) {
   position: absolute;
   bottom: calc(100% + var(--spacing-1));
   left: 50%;
+
+  /* Wraps rather than running off the side for a gift near the edge */
+  width: max-content;
+  max-width: calc(var(--er-stage) * 0.4);
   padding: var(--spacing-1) var(--spacing-2);
   border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
   background: var(--color-hearth);
   color: var(--color-eggnog);
   font-size: 14px;
-  white-space: nowrap;
+  text-align: center;
   opacity: 0;
   pointer-events: none;
   translate: -50% 0;
@@ -1514,11 +1659,35 @@ body:has(.er-page) {
 }
 
 .er-gift:hover::after,
-.er-gift:focus-visible::after {
+.er-gift:focus-visible::after,
+.er-gift[data-peek]::after {
   opacity: 1;
 }
 
+.er-gift[data-peek] {
+  z-index: 3;
+}
+
+/* No pop-up where there's nothing to say: the gift opened in the middle has its name
+   under it */
+.er-gift:not([data-tip])::after {
+  display: none;
+}
+
+/* Touch screens: a gift says what it is only when tapped (a tap leaves it hovered and
+   focused, so those don't count there), and names don't sit under the gifts */
+@media (hover: none) {
+  .er-gift:not([data-peek])::after {
+    opacity: 0;
+  }
+
+  .er-gift-name {
+    display: none;
+  }
+}
+
 .er-gift-art {
+  position: relative;
   display: grid;
   place-items: end center;
   transform-origin: bottom center;
@@ -1535,6 +1704,22 @@ body:has(.er-page) {
   scale: 2.6;
 }
 
+/* After Start, a gift pops into the middle once its cat is ready, with a little
+   bounce, and shrinks away if it isn't any more (or as the cards come out) */
+.er-arriving {
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.3;
+  transition:
+    opacity var(--duration-unwrap) ease,
+    scale var(--duration-unwrap) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.er-arriving[data-in] {
+  opacity: 1;
+  scale: 1;
+}
+
 /* The gift that just moved rides over everything else on its way */
 .er-gift[data-moving] {
   z-index: 2;
@@ -1544,14 +1729,21 @@ body:has(.er-page) {
   animation: er-lift var(--duration-travel) var(--ease-travel);
 }
 
+/* It swells a little at the top of its arc */
 @keyframes er-lift {
   50% {
-    transform: translateY(-25%) scale(1.25);
+    transform: scale(1.2);
   }
 }
 
 /* An opened gift rides to its cat still wrapped, then pops open */
 .er-unwrap-out {
+  /* Out of the layout once it's opened, so an opened gift is the size of what's inside
+     it, not of the box it came in (a tall box would reach its cat) */
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
   animation: er-unwrap-out var(--duration-unwrap) both;
 }
 
@@ -1573,36 +1765,34 @@ body:has(.er-page) {
   }
 }
 
+/* Gifts you can pick glow round their own shape, brighter when hovered: tinsel to open
+   or steal, and spruce in the trade phase (a deal, not a steal) */
 .er-gift[data-can] {
+  --er-can: var(--color-tinsel);
+
   cursor: pointer;
-  border-color: color-mix(in srgb, var(--color-tinsel) 60%, transparent);
 }
 
-.er-gift[data-can]:hover,
-.er-gift[data-can]:focus-visible {
-  border-color: var(--color-tinsel);
-  outline: none;
-}
-
-.er-gift[data-held][data-can] {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--color-cranberry) 70%, transparent);
-}
-
-.er-gift[data-held][data-can]:hover,
-.er-gift[data-held][data-can]:focus-visible {
-  border-color: var(--color-cranberry);
-}
-
-/* In the trade phase, gifts you can offer for are outlined in spruce: a deal, not a steal */
 .er-gift[data-offer][data-can] {
-  border-style: dashed;
-  border-color: color-mix(in srgb, var(--color-spruce) 80%, transparent);
+  --er-can: var(--color-spruce);
 }
 
-.er-gift[data-offer][data-can]:hover,
-.er-gift[data-offer][data-can]:focus-visible {
-  border-color: var(--color-spruce);
+.er-gift[data-can] .er-gift-art {
+  filter: drop-shadow(0 0 calc(var(--er-px) * 0.5) var(--er-can))
+    drop-shadow(0 0 calc(var(--er-px) * 2) color-mix(in srgb, var(--er-can) 80%, transparent));
+  transition:
+    scale var(--duration-travel) var(--ease-travel),
+    filter var(--duration-fade) ease;
+}
+
+.er-gift[data-can]:hover .er-gift-art,
+.er-gift[data-can]:focus-visible .er-gift-art {
+  filter: drop-shadow(0 0 calc(var(--er-px) * 0.75) var(--er-can))
+    drop-shadow(0 0 calc(var(--er-px) * 3) var(--er-can));
+}
+
+.er-gift[data-can]:focus-visible {
+  outline: none;
 }
 
 .er-gift[data-frozen] .er-sprite {
@@ -1639,6 +1829,730 @@ body:has(.er-page) {
   background: var(--color-icicle);
 }
 
+/* The home page and the lobby: a column that scrolls, on the room's background */
+.er-screen {
+  /* How far a gift tag's pointed end reaches before its body starts */
+  --er-tag-point: 24px;
+
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.er-screen-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  width: min(100%, 34rem);
+  margin: 0 auto;
+  padding: var(--spacing-4);
+  padding-bottom: calc(var(--spacing-5) + env(safe-area-inset-bottom));
+}
+
+.er-quiet {
+  color: var(--color-ash);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.er-section-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* A button that reads as a link: Make Host, Be the Host */
+.er-link-button {
+  padding: var(--spacing-1);
+  border: none;
+  background: none;
+  color: var(--color-tinsel);
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.er-link-button:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+.er-back {
+  align-self: flex-start;
+  padding: var(--spacing-1) 0;
+  border: none;
+  background: none;
+  color: var(--color-tinsel);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.er-back:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+/* Your cat in the home page's top corner. It opens a whole-screen view of your cat,
+   your settings and your past games */
+.er-me-button {
+  /* The cat at 2px a pixel: 32px */
+  --er-px: 2px;
+
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + var(--spacing-3));
+  right: var(--spacing-3);
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-1);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: var(--color-rug);
+  cursor: pointer;
+}
+
+.er-me-button:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+.er-me-button:hover {
+  border-color: var(--color-tinsel);
+}
+
+.er-me {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  padding-top: env(safe-area-inset-top);
+  background: var(--color-hearth);
+  animation: er-fade-in var(--duration-fade) ease;
+}
+
+.er-me-inner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  width: min(100%, 34rem);
+  margin: 0 auto;
+  padding: var(--spacing-4);
+  padding-bottom: calc(var(--spacing-5) + env(safe-area-inset-bottom));
+}
+
+/* Back, a quiet button at the top left */
+.er-me-back {
+  align-self: flex-start;
+}
+
+/* Sections on the page itself, split by a faint line, so the cat's choices (in rug)
+   stand out the way they do in setup */
+.er-me-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.er-me-section + .er-me-section {
+  padding-top: var(--spacing-4);
+  border-top: 2px solid color-mix(in srgb, var(--color-eggnog) 12%, transparent);
+}
+
+.er-me-empty {
+  margin: 0;
+}
+
+/* Clear Game History, under the past games, and the question it asks first */
+.er-me-clear {
+  align-self: flex-start;
+  padding-left: 0;
+}
+
+.er-me-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3);
+  border: 2px solid color-mix(in srgb, var(--color-cranberry) 60%, transparent);
+}
+
+.er-me-confirm-text {
+  margin: 0;
+}
+
+.er-me-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-3);
+}
+
+/* Past games, newest first: the game and when, then what you went home with and what
+   you brought, each with its icon */
+.er-past {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.er-past-game {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3);
+  background: var(--color-rug);
+}
+
+.er-past-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+}
+
+.er-past-room {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.er-past-gift {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+/* The icon at 3px a pixel: 36px */
+.er-past-art {
+  --er-px: 3px;
+
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--er-px) * 12);
+  height: calc(var(--er-px) * 12);
+}
+
+.er-past-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Home: a wrapped gift, the name, and the two ways in */
+.er-home-head {
+  --er-px: 5px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-5) 0 var(--spacing-4);
+}
+
+.er-home-title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.er-home-line {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 16px;
+  text-align: center;
+}
+
+.er-home-actions {
+  display: flex;
+  gap: var(--spacing-3);
+  width: 100%;
+
+  /* Starts where the tags' bodies do, past their pointed ends */
+  padding-left: var(--er-tag-point);
+  margin-top: var(--spacing-4);
+}
+
+.er-join {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+}
+
+.er-join-head {
+  /* Lined up with the tags' bodies, past their pointed ends */
+  padding-left: var(--er-tag-point);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.er-tags {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each lobby is a paper gift tag, hanging a little crooked: a pointed end with a hole,
+   its name and price, its theme stamp and the cats already in (outlines for the seats
+   still open) */
+.er-lobby-tag {
+  display: flex;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-hearth);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: rotate var(--duration-fade) var(--ease-travel);
+}
+
+/* Straight at rest; hovering tips a tag, every other one the other way */
+.er-lobby-tag:hover,
+.er-lobby-tag:focus-visible {
+  rotate: -1deg;
+}
+
+.er-lobby-tag[data-tilt='right']:hover,
+.er-lobby-tag[data-tilt='right']:focus-visible {
+  rotate: 0.8deg;
+}
+
+.er-lobby-tag:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 4px;
+}
+
+.er-tag-hole {
+  position: relative;
+  flex: none;
+  width: var(--er-tag-point);
+  background: var(--color-eggnog);
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+
+.er-tag-hole::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc(var(--er-tag-point) / 2);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-hearth);
+  translate: 0 -50%;
+}
+
+.er-tag-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
+  min-width: 0;
+  padding: var(--spacing-3) var(--spacing-4) var(--spacing-3) var(--spacing-2);
+  background: var(--color-eggnog);
+}
+
+.er-tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2);
+}
+
+.er-tag-name,
+.er-tag-price {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.er-tag-seats {
+  --er-px: 1.25px;
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-1);
+}
+
+.er-seat-empty {
+  width: 20px;
+  height: 18px;
+  fill: none;
+  stroke: var(--color-ash);
+  stroke-width: 0.8;
+}
+
+/* A theme's stamp, in its own color */
+.er-stamp {
+  padding: var(--spacing-1) var(--spacing-3);
+  background: var(--color-tinsel);
+  color: var(--color-hearth);
+  font-size: 14px;
+}
+
+.er-stamp[data-theme='sports'] {
+  background: var(--color-spruce);
+  color: var(--color-eggnog);
+}
+
+.er-stamp[data-theme='art'] {
+  background: var(--color-cranberry);
+  color: var(--color-eggnog);
+}
+
+.er-stamp[data-theme='travel'] {
+  background: var(--color-icicle);
+}
+
+.er-stamp[data-theme='other'] {
+  background: var(--color-rug);
+  color: var(--color-eggnog);
+}
+
+/* The lobby: the game's own tag, the cats who are in, the settings, then on */
+.er-invite {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+  background: var(--color-eggnog);
+  color: var(--color-hearth);
+}
+
+.er-invite-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+.er-invite-host {
+  font-size: 14px;
+}
+
+.er-invite-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.er-invite-text {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.er-here {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
+.er-here-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.er-here-cat {
+  --er-px: 1.5px;
+
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  min-width: 0;
+  padding: var(--spacing-3);
+  border: 2px solid transparent;
+  background: var(--color-rug);
+}
+
+.er-here-cat[data-host] {
+  border-color: var(--color-tinsel);
+}
+
+.er-here-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.er-here-badge {
+  color: var(--color-tinsel);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.er-here-bots {
+  justify-content: center;
+  justify-items: center;
+  border: 2px dashed color-mix(in srgb, var(--color-eggnog) 25%, transparent);
+  background: none;
+  color: var(--color-ash);
+  font-size: 14px;
+}
+
+/* Side by side from b5, where there's room, so names aren't cut short */
+@media (width >= 32rem) {
+  .er-here-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* The host's settings: theme, price, cats, trading and the room's color */
+.er-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  padding: var(--spacing-4);
+  background: var(--color-rug);
+}
+
+.er-settings-note {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 14px;
+}
+
+.er-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.er-settings-body:disabled {
+  opacity: 0.6;
+}
+
+.er-settings-hint {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 14px;
+}
+
+.er-price {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-4);
+}
+
+.er-range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--color-tinsel);
+}
+
+.er-price-box {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 25%, transparent);
+  background: var(--color-hearth);
+  color: var(--color-ash);
+}
+
+.er-price-box:focus-within {
+  border-color: var(--color-tinsel);
+}
+
+/* 16px, so iPhones don't zoom in on it */
+.er-price-input {
+  width: 3ch;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-eggnog);
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.er-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+}
+
+.er-stepper-button {
+  transition: opacity var(--duration-fade);
+  width: 44px;
+  height: 44px;
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 25%, transparent);
+  background: var(--color-hearth);
+  color: var(--color-eggnog);
+  font: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.er-stepper-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.er-stepper-button:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+.er-stepper-count {
+  transition: opacity var(--duration-fade);
+  min-width: 2ch;
+  font-size: 24px;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* With no bots, the number isn't the table's size */
+.er-stepper-count[data-off] {
+  opacity: 0.4;
+}
+
+/* Each room color as a little rug on its own background */
+.er-rooms {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spacing-3);
+}
+
+.er-room {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-2);
+  padding: var(--spacing-3) var(--spacing-2);
+  border: 2px solid transparent;
+  background: var(--color-hearth);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.er-room:has(input:checked) {
+  border-color: var(--color-tinsel);
+  color: var(--color-tinsel);
+}
+
+.er-room:has(input:focus-visible) {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+.er-room-rug {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-rug);
+}
+
+/* Plum's swatch keeps the palette's own Hearth and Rug, which inside a room of another
+   color are that room's (`--er-plum` is set once, at the root) */
+.er-room[data-room='plum'] {
+  background: var(--er-plum);
+}
+
+.er-room[data-room='plum'] .er-room-rug {
+  background: var(--er-plum-rug);
+}
+
+.er-room[data-room='pine'] {
+  background: var(--color-pine);
+}
+
+.er-room[data-room='pine'] .er-room-rug {
+  background: var(--color-pine-rug);
+}
+
+.er-room[data-room='midnight'] {
+  background: var(--color-midnight);
+}
+
+.er-room[data-room='midnight'] .er-room-rug {
+  background: var(--color-midnight-rug);
+}
+
+.er-room[data-room='cocoa'] {
+  background: var(--color-cocoa);
+}
+
+.er-room[data-room='cocoa'] .er-room-rug {
+  background: var(--color-cocoa-rug);
+}
+
+.er-room-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.er-lobby-actions {
+  display: flex;
+  gap: var(--spacing-3);
+}
+
+.er-lobby-wait {
+  text-align: center;
+  animation: er-fade-in var(--duration-fade) ease both;
+}
+
+/* How to Play: the rules, numbered, in a box wider than the menu's others so they read
+   in longer lines */
+.er-menu.er-rules {
+  width: min(100%, 26rem);
+  max-height: calc(100dvh - var(--spacing-5));
+  overflow-y: auto;
+}
+
+.er-rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  margin: 0 0 var(--spacing-3);
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.er-rules-list > li {
+  display: flex;
+  gap: var(--spacing-3);
+}
+
+.er-rules-number {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  background: var(--color-eggnog);
+  color: var(--color-hearth);
+  font-weight: 600;
+}
+
 /* Picking what you bring, over the circle before the game starts */
 .er-picker {
   /* Item art at 4px a pixel: a 12-pixel item is 48px */
@@ -1652,13 +2566,13 @@ body:has(.er-page) {
   align-self: start;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-4);
-  width: min(100cqw - var(--spacing-5), 820px);
-  margin-top: var(--spacing-4);
+  gap: var(--spacing-3);
+  width: calc(100cqw - var(--spacing-4));
+  margin-top: var(--spacing-3);
   container: er-picker / inline-size;
   max-height: calc(100cqh - var(--spacing-5));
   overflow-y: auto;
-  padding: var(--spacing-4);
+  padding: var(--spacing-3);
   border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
   background: color-mix(in srgb, var(--color-hearth) 92%, transparent);
 }
@@ -1680,6 +2594,11 @@ body:has(.er-page) {
   text-align: center;
 }
 
+:where(.er-picker) .er-picker-title {
+  margin-bottom: var(--spacing-2);
+  font-size: 18px;
+}
+
 /* Your cat, folded up to start: its picture, name and an Edit hint */
 .er-cat-summary {
   --er-px: 3px;
@@ -1695,6 +2614,12 @@ body:has(.er-page) {
   font: inherit;
   text-align: left;
   cursor: pointer;
+}
+
+:where(.er-picker) .er-cat-summary {
+  --er-px: 2px;
+
+  padding: var(--spacing-1) var(--spacing-3);
 }
 
 .er-cat-summary:hover {
@@ -1763,12 +2688,18 @@ body:has(.er-page) {
   content: ' ▴';
 }
 
-/* What's missing before Start, or what you're bringing */
+/* The bottom of the setup panel: what you're bringing, then Back and Start, like the
+   lobby's Leave and Next */
+.er-picker-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+}
+
 .er-picker-hint {
   margin: 0;
   color: var(--color-ash);
   font-size: 14px;
-  text-align: center;
 }
 
 /* Your cat beside its options, stacking on narrow screens */
@@ -1807,6 +2738,15 @@ body:has(.er-page) {
   gap: var(--spacing-2);
 }
 
+/* The box stands in a frame as wide as the widest box (16 pixels, the long one) and as
+   tall as the tallest (15, the tall one), so the preview keeps its size */
+.er-gift-preview-box {
+  display: grid;
+  place-items: end center;
+  width: calc(var(--er-px) * 16);
+  height: calc(var(--er-px) * 15);
+}
+
 /* The gift: its preview and fields, then its icon, wrapping and box. Side by side when
    the panel is wide enough, so it all fits without scrolling */
 .er-gift-editor {
@@ -1815,11 +2755,17 @@ body:has(.er-page) {
   gap: var(--spacing-4);
 }
 
+/* The preview stretches to the fields beside it, from the top of Name to the bottom
+   of Link, with the gift in its middle */
 .er-gift-main {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--spacing-3);
+}
+
+.er-gift-preview {
+  justify-content: center;
 }
 
 .er-gift-choices {
@@ -1844,12 +2790,10 @@ body:has(.er-page) {
   white-space: nowrap;
 }
 
-/* A gift's name is longer than a cat's, so it wraps under the box */
+/* A gift's name sits on one line under the box, cut short with … when it's long, so
+   the preview never grows taller than the fields beside it */
 .er-gift-preview-name {
-  max-width: 96px;
   text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .er-cat-options {
@@ -1885,7 +2829,8 @@ body:has(.er-page) {
 }
 
 /* 16px, so iPhones don't zoom in on it */
-.er-field input {
+.er-field input,
+.er-field textarea {
   padding: var(--spacing-2) var(--spacing-3);
   border: 2px solid color-mix(in srgb, var(--color-eggnog) 25%, transparent);
   border-radius: 0;
@@ -1895,7 +2840,8 @@ body:has(.er-page) {
   font-size: 16px;
 }
 
-.er-field input::placeholder {
+.er-field input::placeholder,
+.er-field textarea::placeholder {
   color: var(--color-ash);
 }
 
@@ -1903,9 +2849,16 @@ body:has(.er-page) {
   border-color: var(--color-cranberry);
 }
 
-.er-field input:focus-visible {
+.er-field input:focus-visible,
+.er-field textarea:focus-visible {
   border-color: var(--color-tinsel);
   outline: none;
+}
+
+/* The game's description: a couple of lines, growing taller if dragged */
+.er-description {
+  line-height: 1.4;
+  resize: vertical;
 }
 
 .er-field-error {
@@ -1954,7 +2907,123 @@ body:has(.er-page) {
   padding: var(--spacing-1);
 }
 
+/* Buttons among the choices: the plus that opens every icon, and the icons in it */
+button.er-option {
+  color: var(--color-eggnog);
+  font: inherit;
+}
+
+/* The plus at the end of the icon rows: a grey square */
+.er-option.er-option-more {
+  background: color-mix(in srgb, var(--color-ash) 60%, var(--color-rug));
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Every icon, in a pop-up a little wider than the menu, scrolling when it's long */
+.er-menu.er-icon-picker {
+  width: min(100%, 26rem);
+  max-height: calc(100dvh - var(--spacing-5));
+}
+
+.er-icon-grid {
+  overflow-y: auto;
+  justify-content: center;
+}
+
+/* The pop-up is rug, so its icons sit on hearth squares */
+.er-icon-grid > .er-option {
+  background: var(--color-hearth);
+}
+
+/* The setup panel on phones: everything a little tighter, and each row of choices with
+   its label beside it rather than above, so the whole setup fits on one screen. From
+   480px wide (the container query below) it opens back up */
+:where(.er-picker) .er-gift-editor,
+:where(.er-picker) .er-gift-main {
+  gap: var(--spacing-3);
+}
+
+:where(.er-picker) .er-gift-preview {
+  padding: var(--spacing-3);
+  gap: var(--spacing-2);
+}
+
+:where(.er-picker) .er-gift-fields,
+:where(.er-picker) .er-gift-choices {
+  gap: var(--spacing-2);
+}
+
+:where(.er-picker) .er-field {
+  gap: var(--spacing-1);
+}
+
+:where(.er-picker) .er-option-row {
+  display: block;
+}
+
+:where(.er-picker) .er-option-legend {
+  float: left;
+  width: 64px;
+  padding-top: var(--spacing-3);
+}
+
+:where(.er-picker) .er-option-art {
+  min-width: 34px;
+  min-height: 34px;
+}
+
+:where(.er-picker) .er-swatch {
+  width: 20px;
+  height: 20px;
+}
+
 @container er-picker (min-width: 480px) {
+  :where(.er-picker) .er-picker-title {
+    margin-bottom: var(--spacing-3);
+    font-size: 20px;
+  }
+
+  :where(.er-picker) .er-cat-summary {
+    --er-px: 3px;
+
+    padding: var(--spacing-2) var(--spacing-3);
+  }
+
+  :where(.er-picker) .er-gift-editor {
+    gap: var(--spacing-4);
+  }
+
+  :where(.er-picker) .er-gift-preview {
+    padding: var(--spacing-4);
+    gap: var(--spacing-3);
+  }
+
+  :where(.er-picker) .er-gift-fields,
+  :where(.er-picker) .er-gift-choices {
+    gap: var(--spacing-3);
+  }
+
+  :where(.er-picker) .er-field {
+    gap: var(--spacing-2);
+  }
+
+  :where(.er-picker) .er-option-row {
+    display: flex;
+  }
+
+  :where(.er-picker) .er-option-legend {
+    float: none;
+    width: auto;
+    padding-top: 0;
+  }
+
+  :where(.er-picker) .er-swatch {
+    width: 24px;
+    height: 24px;
+  }
+
   .er-gift-preview-art {
     --er-px: 4px;
   }
@@ -1978,16 +3047,24 @@ body:has(.er-page) {
   border: 2px solid var(--color-hearth);
 }
 
+/* In the lobby's settings, the choices sit on the panel's rug, so they take the
+   background's color */
+.er-settings .er-option {
+  background: var(--color-hearth);
+}
+
 .er-option:hover {
   border-color: color-mix(in srgb, var(--color-tinsel) 50%, transparent);
 }
 
-.er-option:has(input:checked) {
+.er-option:has(input:checked),
+.er-option[aria-pressed='true'] {
   border-color: var(--color-tinsel);
   color: var(--color-tinsel);
 }
 
-.er-option:has(input:focus-visible) {
+.er-option:has(input:focus-visible),
+button.er-option:focus-visible {
   outline: 2px solid var(--color-tinsel);
   outline-offset: 2px;
 }
@@ -2001,27 +3078,88 @@ body:has(.er-page) {
   white-space: nowrap;
 }
 
-/* The bar holds just the emotes, on the left, and the buttons, on the right, on one
-   line unless they need to wrap */
+/* The bar holds just the emotes, in the middle, and the buttons. On phones and narrow
+   windows the buttons go on a row of their own under the emotes, also centered; on
+   wide screens they sit to the right of the emotes, which stay in the middle */
 .er-bar {
   position: relative;
   z-index: 3;
+  align-self: end;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: center;
   gap: var(--spacing-2) var(--spacing-3);
   padding: var(--spacing-3);
   padding-bottom: calc(var(--spacing-3) + env(safe-area-inset-bottom));
   background: var(--color-rug);
 }
 
+/* The table sits above room for the bar at its tallest (the emotes, then on phones and
+   narrow windows a row of buttons under them), so it stays put as buttons come and go.
+   The bar sits at the bottom of that room, only as tall as what's in it */
+.er-page:has(> .er-bar) {
+  grid-template-rows:
+    1fr
+    calc(
+      var(--spacing-3) * 2 + var(--er-emote-size) + var(--spacing-2) + var(--er-button-height) +
+        env(safe-area-inset-bottom)
+    );
+}
+
+/* The buttons get their own row under the emotes, only while there are any: the bar is
+   just the emotes until then */
 .er-actions {
   display: flex;
+  flex-basis: 100%;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: center;
   gap: var(--spacing-2);
-  margin-left: auto;
+}
+
+.er-actions:empty {
+  display: none;
+}
+
+@media (width >= 64rem) {
+  /* From b10 the buttons sit beside the emotes, so the bar is one row either way */
+  .er-page:has(> .er-bar) {
+    grid-template-rows:
+      1fr
+      calc(
+        var(--spacing-3) * 2 + max(var(--er-emote-size), var(--er-button-height)) +
+          env(safe-area-inset-bottom)
+      );
+  }
+
+  .er-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+
+  .er-emotes {
+    grid-column: 2;
+  }
+
+  .er-actions {
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+}
+
+/* Two bits of text in one spot, fading from one to the other (Fill Empty Spaces with Bots) */
+.er-fade-swap {
+  display: inline-grid;
+  justify-items: inherit;
+}
+
+.er-fade-text {
+  grid-area: 1 / 1;
+  transition: opacity var(--duration-fade);
+}
+
+.er-fade-text:not([data-shown]) {
+  opacity: 0;
 }
 
 /* A button with two labels in one spot: it's as wide as the longer, whichever shows */
@@ -2081,6 +3219,39 @@ body:has(.er-page) {
   }
 }
 
+/* A rock paper scissors tie, in tinsel with a pop, so it's clear to throw again */
+
+/* Tapping a frozen gift on your turn: why it can't be taken, in the frozen gifts' blue,
+   for a moment */
+.er-notice {
+  display: inline-block;
+  color: var(--color-icicle);
+  animation: er-notice 3s ease forwards;
+}
+
+@keyframes er-notice {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  10%,
+  85% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+.er-tie {
+  display: inline-block;
+  color: var(--color-tinsel);
+  animation: er-pulse 1s ease-out;
+}
+
 /* A slow turn's countdown, under its instruction */
 .er-turn-clock {
   color: var(--color-tinsel);
@@ -2115,12 +3286,14 @@ body:has(.er-page) {
   left: 50%;
   z-index: 4;
   width: max-content;
-  max-width: min(34rem, 100% - var(--spacing-4) * 2);
+
+  /* Clear of the menu button in the corner, on both sides so it stays centered */
+  max-width: min(34rem, 100% - (var(--er-menu-size) + var(--spacing-3) * 2) * 2);
   margin: 0;
   color: var(--color-eggnog);
-  font-size: 18px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.3;
   text-align: center;
   text-shadow: 0 2px 0 var(--color-hearth);
   opacity: 0;
@@ -2188,6 +3361,7 @@ body:has(.er-page) {
 /* The buttons for an offer, on the line under it at the top of the page */
 .er-prompt-actions {
   display: inline-flex;
+  align-items: center;
   gap: var(--spacing-2);
   margin-top: var(--spacing-2);
   font-size: 14px;
@@ -2230,12 +3404,12 @@ body:has(.er-page) {
 
 .er-emotes {
   display: flex;
-  gap: var(--spacing-2);
+  gap: var(--spacing-3);
 }
 
 .er-emote-button {
-  width: 42px;
-  height: 42px;
+  width: var(--er-emote-size);
+  height: var(--er-emote-size);
   position: relative;
   display: grid;
   place-items: center;
@@ -2269,6 +3443,13 @@ body:has(.er-page) {
   opacity: 1;
 }
 
+/* On touch screens a tap would leave the name stuck over the emote, so it doesn't show */
+@media (hover: none) {
+  .er-emote-button::after {
+    display: none;
+  }
+}
+
 .er-emote-button:focus-visible {
   outline: 2px solid var(--color-tinsel);
   outline-offset: 2px;
@@ -2297,11 +3478,18 @@ body:has(.er-page) {
   font: inherit;
   font-size: 18px;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
 }
 
 .er-button:hover {
   filter: brightness(1.1);
+}
+
+/* A button that can't be undone, like clearing your past games */
+.er-button-danger {
+  border-bottom-color: color-mix(in srgb, var(--color-cranberry) 60%, black);
+  background: var(--color-cranberry);
 }
 
 .er-button:active {
@@ -2315,9 +3503,39 @@ body:has(.er-page) {
 }
 
 /* A second button beside the main one, quieter */
+
+/* Rock, paper and scissors when you're in a duel: a pulsing tinsel glow round their
+   edges, so it's clear they're what to press */
+.er-throw-button {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+  animation: er-throw-glow var(--duration-glow) ease-in-out infinite;
+}
+
+@keyframes er-throw-glow {
+  50% {
+    outline-color: color-mix(in srgb, var(--color-tinsel) 30%, transparent);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--color-tinsel) 70%, transparent);
+  }
+}
+
+/* A button that takes the room left in its row */
+.er-button.er-grow {
+  flex: 1;
+}
+
 .er-button-quiet {
   border-bottom-color: color-mix(in srgb, var(--color-hearth) 60%, black);
   background: var(--color-hearth);
+}
+
+/* On the home page, the lobby and the setup panel the quiet buttons sit on the
+   background, so they take the rug's color to stand out */
+.er-screen .er-button-quiet,
+.er-picker .er-button-quiet,
+.er-me .er-button-quiet {
+  border-bottom-color: color-mix(in srgb, var(--color-rug) 60%, black);
+  background: var(--color-rug);
 }
 
 /* Start waits for a pick */
@@ -2327,6 +3545,346 @@ body:has(.er-page) {
   filter: none;
   transform: none;
   cursor: default;
+}
+
+/* The feed opens up big when tapped, over the table (below the menu button), to read
+   further back. A countdown that's running shows in its top corner */
+.er-feed:not([data-big]) {
+  cursor: pointer;
+}
+
+.er-feed[data-big] {
+  /* Below the menu button, which stays reachable */
+  inset: calc(var(--spacing-3) * 2 + var(--er-menu-size)) var(--spacing-3) var(--spacing-3);
+  z-index: 6;
+  width: auto;
+  max-width: 34rem;
+  height: auto;
+  margin: 0 auto;
+  overflow-y: auto;
+  padding: 0 var(--spacing-4) var(--spacing-4);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: color-mix(in srgb, var(--color-hearth) 96%, transparent);
+  font-size: 16px;
+  text-align: left;
+  mask-image: none;
+  scrollbar-width: thin;
+  animation: er-fade-in var(--duration-fade) ease;
+}
+
+.er-feed[data-big] > p {
+  padding: var(--spacing-1) 0;
+}
+
+.er-log-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3) 0;
+  background: var(--color-hearth);
+}
+
+.er-log-title {
+  flex: 1;
+  margin: 0;
+  color: var(--color-eggnog);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.er-log-clock {
+  color: var(--color-tinsel);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The menu button, in the top corner over the table */
+.er-menu-button {
+  position: absolute;
+  top: var(--spacing-3);
+  right: var(--spacing-3);
+  z-index: 5;
+  width: var(--er-menu-size);
+  height: var(--er-menu-size);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: var(--color-hearth);
+  color: var(--color-eggnog);
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The three bars: the middle one is the span, the others its shadows */
+.er-menu-bars {
+  width: round(var(--er-menu-size) * 0.5, 2px);
+  height: 2px;
+  border-radius: 1px;
+  background: currentcolor;
+  box-shadow:
+    0 calc(round(var(--er-menu-size) * 0.16, 1px) * -1) currentcolor,
+    0 round(var(--er-menu-size) * 0.16, 1px) currentcolor;
+}
+
+.er-menu-button:hover {
+  border-color: var(--color-tinsel);
+}
+
+.er-menu-button:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+/* The menu: a small panel in the middle of the page, over a dimmed table */
+.er-menu-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--spacing-4);
+  background: color-mix(in srgb, var(--color-hearth) 70%, transparent);
+  animation: er-fade-in var(--duration-fade) ease;
+}
+
+.er-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  width: min(100%, 300px);
+  padding: var(--spacing-4);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: var(--color-rug);
+}
+
+.er-menu-title {
+  margin: 0 0 var(--spacing-2);
+  font-size: 22px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.er-menu-note {
+  margin: 0;
+  color: var(--color-ash);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* The end-of-game box comes up once the last gift has landed, the prize has popped up
+   and the gifts have shaken; until then it's hidden and can't be hit */
+.er-end {
+  animation: er-end var(--duration-fade) ease
+    calc(var(--duration-travel) * 2 + var(--duration-hold)) both;
+}
+
+/* Back from the history: no waiting for the prize again */
+.er-end[data-back] {
+  animation-delay: 0s;
+}
+
+/* Buy This Gift is a link dressed as a button */
+.er-end-buy {
+  color: var(--color-eggnog);
+  text-align: center;
+  text-decoration: none;
+}
+
+@keyframes er-end {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.er-end-prize {
+  /* The prize at 6px a pixel: a 12-pixel item is 72px */
+  --er-px: 6px;
+
+  align-self: center;
+}
+
+.er-end-text {
+  margin: 0 0 var(--spacing-2);
+  font-size: 18px;
+  text-align: center;
+}
+
+/* Back to Home is a link dressed as a button */
+.er-end-home {
+  color: var(--color-eggnog);
+  text-align: center;
+  text-decoration: none;
+}
+
+/* An on and off switch: the checkbox is hidden, the track and knob show its state */
+.er-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.er-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+}
+
+/* A little i in a circle that shows what a setting means in a pop-up above it: tapping
+   it opens the pop-up, and hovering shows it too. The button reaches past the circle so
+   it's still easy to tap. */
+.er-info-wrap {
+  position: relative;
+  display: flex;
+}
+
+.er-info {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 1.5px solid var(--color-ash);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-ash);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.er-info::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--spacing-1) * -1);
+}
+
+.er-info:hover,
+.er-info[aria-expanded='true'] {
+  border-color: var(--color-tinsel);
+  color: var(--color-tinsel);
+}
+
+.er-info:focus-visible {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+/* Like the gifts' hover names: hearth with eggnog text */
+.er-info-pop {
+  position: absolute;
+  z-index: 2;
+  right: calc(var(--spacing-4) * -1);
+  bottom: calc(100% + var(--spacing-2));
+  width: min(280px, 80vw);
+  margin: 0;
+  padding: var(--spacing-2) var(--spacing-3);
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 20%, transparent);
+  background: var(--color-hearth);
+  color: var(--color-eggnog);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* In your cat's view the setting sits on the left, so its pop-up lines up with the
+   setting's left edge rather than hanging off the i */
+.er-me-section .er-toggle-row {
+  position: relative;
+}
+
+.er-me-section .er-info-wrap {
+  position: static;
+}
+
+.er-me-section .er-info-pop {
+  right: auto;
+  left: 0;
+  width: min(280px, 100%);
+}
+
+.er-info-wrap:has(.er-info:hover) .er-info-pop {
+  display: block;
+}
+
+.er-toggle-input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.er-toggle-track {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 24px;
+  border: 2px solid color-mix(in srgb, var(--color-eggnog) 25%, transparent);
+  background: var(--color-hearth);
+  transition: background var(--duration-fade);
+}
+
+.er-toggle-track::after {
+  content: '';
+  position: absolute;
+  top: var(--spacing-1);
+  left: var(--spacing-1);
+  width: 16px;
+  height: 16px;
+  background: var(--color-ash);
+  transition:
+    translate var(--duration-fade) var(--ease-travel),
+    background var(--duration-fade);
+}
+
+.er-toggle-input:checked + .er-toggle-track {
+  background: var(--color-spruce);
+}
+
+.er-toggle-input:checked + .er-toggle-track::after {
+  background: var(--color-eggnog);
+  translate: 20px 0;
+}
+
+.er-toggle-input:focus-visible + .er-toggle-track {
+  outline: 2px solid var(--color-tinsel);
+  outline-offset: 2px;
+}
+
+/* From b6 (tablets and up): bigger instructions with room for three lines, a bigger
+   menu button, the tiles higher on the cats, and a setup panel with more room */
+@media (width >= 40rem) {
+  .er-page {
+    --er-prompt-height: calc(18px * 1.4 * 3 + var(--spacing-3));
+    --er-prompt-line: calc(18px * 1.4);
+    --er-menu-size: 40px;
+  }
+
+  .er-stage {
+    --er-tile-lift: 0.65;
+  }
+
+  .er-prompt {
+    font-size: 18px;
+    line-height: 1.4;
+  }
+
+  .er-picker {
+    gap: var(--spacing-4);
+    width: min(100cqw - var(--spacing-5), 820px);
+    margin-top: var(--spacing-4);
+    padding: var(--spacing-4);
+  }
 }
 
 /* Reduced motion: gifts jump straight to their new cat and open at once, and emotes
@@ -2350,6 +3908,7 @@ body:has(.er-page) {
   .er-gift[data-reveal] .er-gift-art,
   :where(.er-stage) .er-gift,
   .er-cat-drawer,
+  .er-arriving,
   .er-prompt,
   .er-prompt[data-shown] {
     transition: none;
@@ -2364,6 +3923,8 @@ body:has(.er-page) {
     animation-name: er-fade;
   }
 
+  .er-gift-name,
+  .er-tie,
   .er-draw-count,
   .er-seconds[data-urgent],
   .er-gift[data-won],
@@ -2373,6 +3934,15 @@ body:has(.er-page) {
 
   .er-draw-count[data-go] {
     animation: er-fade 1s forwards;
+  }
+
+  .er-banner {
+    animation: er-fade var(--duration-banner) forwards;
+  }
+
+  /* The throw buttons keep their glow, steady */
+  .er-throw-button {
+    animation: none;
   }
 }
 

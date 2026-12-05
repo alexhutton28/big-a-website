@@ -3,7 +3,8 @@
 // colors are artwork, not interface (see Exceptions in design/pages/elephant-roulette.md).
 
 import type { CSSProperties } from 'react';
-import { COATS, EYES, MARKINGS, type CatLook } from './cats';
+import { COATS, EYES, FURS, MARKINGS, type CatLook } from './cats';
+import { DEFAULT_RIBBONS } from './gifts';
 
 type Grid = string[];
 type Colors = Record<string, string>;
@@ -74,6 +75,33 @@ const CAT: Grid = [
   '.oooooooooooooo.',
 ];
 
+// A long-haired cat, two pixels wider: tufts in its ears, a ruff that pokes out past
+// its cheeks, a fluffy bib and tufts down its sides
+const LONG_HAIR_CAT: Grid = [
+  '...o..........o...',
+  '..ofo........ofo..',
+  '..oplo......olpo..',
+  '..offffffffffffo..',
+  '.offffsfssfsffffo.',
+  '.offeeffffffeeffo.',
+  '.offewffffffewffo.',
+  '.offffllppllffffo.',
+  'offffllllllllffffo',
+  'foffllllllllllffof',
+  '.offllllllllllffo.',
+  '..offllllllllffo..',
+  '.offffllllllffffo.',
+  'ofoffllllllllffofo',
+  '.offffllllllffffo.',
+  '..oooooooooooooo..',
+];
+
+/** A grid drawn 16 pixels wide, padded with a blank pixel each side to the long-haired
+    cat's 18. Every cat is drawn 18 wide, so a box holding a cat stays the same size
+    whichever fur it has. */
+const widen = (grid: Grid): Grid => grid.map((row) => `.${row}.`);
+const SHORT_HAIR_CAT = widen(CAT);
+
 // Accessories, drawn over the cat on the same 16 by 16 grid
 const BLANK = '................';
 const ACCESSORY_ART: ({ grid: Grid; colors: Colors } | null)[] = [
@@ -111,11 +139,12 @@ export function Cat({ look, className }: { look: CatLook; className?: string }) 
   const tuxedo = MARKINGS[look.markings] === 'Tuxedo';
   const tabby = MARKINGS[look.markings] === 'Tabby';
   const accessory = ACCESSORY_ART[look.accessory];
+  const long = FURS[look.fur] === 'Long';
   return (
     <PixelSprite
-      grid={CAT}
+      grid={long ? LONG_HAIR_CAT : SHORT_HAIR_CAT}
       className={className}
-      overlay={accessory ?? undefined}
+      overlay={accessory ? { ...accessory, grid: widen(accessory.grid) } : undefined}
       colors={{
         o: OUTLINE,
         f: coat.fur,
@@ -226,31 +255,45 @@ export const SHAPES: Grid[] = [
 export const SHAPE_NAMES = ['Square', 'Tall', 'Long', 'Cube', 'Hatbox', 'Bag'];
 
 /** Wrapping papers. As many as `WRAP_COLORS` in gifts.ts. */
-export const WRAPS: { name: string; wrap: string; shine: string; ribbon: string }[] = [
-  { name: 'Cranberry', wrap: '#d6455d', shine: '#ef7a8c', ribbon: '#f4c95d' },
-  { name: 'Spruce', wrap: '#3e9e6e', shine: '#6cc596', ribbon: '#fff3dc' },
-  { name: 'Icicle', wrap: '#8fd3f4', shine: '#c9ecfb', ribbon: '#d6455d' },
-  { name: 'Tinsel', wrap: '#f4c95d', shine: '#fbe3a1', ribbon: '#3e9e6e' },
-  { name: 'Grape', wrap: '#7a5bd1', shine: '#a68cf0', ribbon: '#8fd3f4' },
-  { name: 'Eggnog', wrap: '#fff3dc', shine: '#ffffff', ribbon: '#d6455d' },
-  { name: 'Tangerine', wrap: '#e8913a', shine: '#f5b878', ribbon: '#7a5bd1' },
+export const WRAPS: { name: string; wrap: string; shine: string }[] = [
+  { name: 'Cranberry', wrap: '#d6455d', shine: '#ef7a8c' },
+  { name: 'Spruce', wrap: '#3e9e6e', shine: '#6cc596' },
+  { name: 'Icicle', wrap: '#8fd3f4', shine: '#c9ecfb' },
+  { name: 'Tinsel', wrap: '#f4c95d', shine: '#fbe3a1' },
+  { name: 'Grape', wrap: '#7a5bd1', shine: '#a68cf0' },
+  { name: 'Eggnog', wrap: '#fff3dc', shine: '#ffffff' },
+  { name: 'Tangerine', wrap: '#e8913a', shine: '#f5b878' },
+];
+
+/** Ribbon colors. As many as `RIBBON_COLORS` in gifts.ts; each wrapping comes with one
+    (`DEFAULT_RIBBONS`), and whoever brings a gift can pick another. */
+export const RIBBONS: { name: string; color: string }[] = [
+  { name: 'Gold', color: '#f4c95d' },
+  { name: 'Snow', color: '#fff3dc' },
+  { name: 'Cranberry', color: '#d6455d' },
+  { name: 'Spruce', color: '#3e9e6e' },
+  { name: 'Icicle', color: '#8fd3f4' },
+  { name: 'Grape', color: '#7a5bd1' },
 ];
 
 export function WrappedGift({
   wrap,
+  ribbon = DEFAULT_RIBBONS[wrap % WRAPS.length],
   shape,
   className,
 }: {
   wrap: number;
+  ribbon?: number;
   shape: number;
   className?: string;
 }) {
   const w = WRAPS[wrap % WRAPS.length];
+  const r = RIBBONS[ribbon % RIBBONS.length];
   return (
     <PixelSprite
       grid={SHAPES[shape % SHAPES.length]}
       className={className}
-      colors={{ o: OUTLINE, w: w.wrap, h: w.shine, r: w.ribbon }}
+      colors={{ o: OUTLINE, w: w.wrap, h: w.shine, r: r.color }}
     />
   );
 }
@@ -459,6 +502,161 @@ const ITEM_SPRITES: Record<string, { grid: Grid; colors: Colors }> = {
       '............',
     ],
     colors: { g: '#9aa0b0', p: '#f29bb0', t: '#f29bb0', k: OUTLINE },
+  }, // Sports
+  trophy: {
+    grid: [
+      '..yyyyyyyy..',
+      'yyyyyyyyyyyy',
+      'y.yysyyyyy.y',
+      'y.yysyyyyy.y',
+      '.yyysyyyyyy.',
+      '..yyyyyyyd..',
+      '...yyyyyd...',
+      '.....yd.....',
+      '.....yd.....',
+      '....yyyd....',
+      '..bbbbbbbb..',
+      '..bbbbbbbb..',
+    ],
+    colors: { y: '#f4c95d', d: '#c99a2e', s: '#fff3dc', b: '#7a4a32' },
+  },
+  medal: {
+    grid: [
+      '.rr......bb.',
+      '..rr....bb..',
+      '...rr..bb...',
+      '....rrbb....',
+      '....yyyy....',
+      '...yyyyyy...',
+      '..yysyyyyd..',
+      '..ysyyyyyd..',
+      '..yyyyyyyd..',
+      '..yyyyyydd..',
+      '...ydddddd..',
+      '....dddd....',
+    ],
+    colors: { r: '#d6455d', b: '#6fb7ff', y: '#f4c95d', d: '#c99a2e', s: '#fff3dc' },
+  },
+  dumbbell: {
+    grid: [
+      '............',
+      '............',
+      '............',
+      '.gg......gg.',
+      'gggg....gggg',
+      'ggggmmmmgggg',
+      'ggggmmmmgggg',
+      'gggg....gggg',
+      '.gg......gg.',
+      '............',
+      '............',
+      '............',
+    ],
+    colors: { g: '#5a5f73', m: '#c9cdd8' },
+  },
+  // Art
+  palette: {
+    grid: [
+      '............',
+      '...tttttt...',
+      '..ttrrttbbt.',
+      '.tttrrttbbtt',
+      '.ttttttttttt',
+      '.tyyttt..ttt',
+      '.tyyttt..tt.',
+      '.ttttttttt..',
+      '..tggttpptt.',
+      '..tggttppt..',
+      '...tttttt...',
+      '............',
+    ],
+    colors: { t: '#e3b98a', r: '#d6455d', b: '#6fb7ff', y: '#f4c95d', g: '#5cb87a', p: '#a98be8' },
+  },
+  brush: {
+    grid: [
+      '..........hh',
+      '.........hhh',
+      '........hhh.',
+      '.......hhh..',
+      '......hhh...',
+      '.....fff....',
+      '....fff.....',
+      '...ppp......',
+      '..ppp.......',
+      '.ppp........',
+      '.pp.........',
+      'p...........',
+    ],
+    colors: { h: '#c8643c', f: '#c9cdd8', p: '#5b8def' },
+  },
+  crayon: {
+    grid: [
+      '.....rr.....',
+      '....rrrr....',
+      '...rrrrrr...',
+      '...wwwwww...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...rrrrrr...',
+      '...wwwwww...',
+      '...rrrrrr...',
+    ],
+    colors: { r: '#ef7a8c', w: '#fff3dc' },
+  },
+  // Travel
+  suitcase: {
+    grid: [
+      '............',
+      '....hhhh....',
+      '....h..h....',
+      '.bbbbbbbbbb.',
+      '.bbsbbbbsbb.',
+      '.bbsbbbbsbb.',
+      '.bbsbbbbsbb.',
+      '.bbsbbbbsbb.',
+      '.bbsbbbbsbb.',
+      '.bbbbbbbbbb.',
+      '..k......k..',
+      '............',
+    ],
+    colors: { h: '#4f2d1d', b: '#3e9e6e', s: '#f4c95d', k: '#33303a' },
+  },
+  plane: {
+    grid: [
+      '............',
+      '............',
+      '.t..........',
+      '.tt.........',
+      '.ttt........',
+      '.wwwwwwwwww.',
+      'wwbwbwbwbwwr',
+      '.wwwwwwwwww.',
+      '.....ww.....',
+      '....ww......',
+      '...ww.......',
+      '............',
+    ],
+    colors: { t: '#d6455d', w: '#f2f6fa', b: '#6fb7ff', r: '#d6455d' },
+  },
+  camera: {
+    grid: [
+      '............',
+      '............',
+      '...kkk......',
+      '.kkkkkkkkkk.',
+      '.kkkggggkrk.',
+      '.kkgllllgkk.',
+      '.kkglwllgkk.',
+      '.kkgllllgkk.',
+      '.kkkggggkkk.',
+      '.kkkkkkkkkk.',
+      '............',
+      '............',
+    ],
+    colors: { k: '#4a4652', g: '#9aa0b0', l: '#6fb7ff', w: '#ffffff', r: '#d6455d' },
   },
 };
 
