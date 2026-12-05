@@ -109,6 +109,10 @@ const LAST_CARD_MS = 2000;
 const DRAW_STALL_MS = 10_000;
 /** How long the countdown before cards can be grabbed runs, in seconds. */
 const DRAW_COUNTDOWN_S = 5;
+/** After Start, how long each bot takes to pick its gift and get ready: at least the
+    first, plus up to the second at random. Online, it's the other players. */
+const BOT_READY_MS = 800;
+const BOT_READY_JITTER_MS = 2500;
 /** How long a cat can take over a turn before a countdown shows, and how long that
     countdown runs before a gift is picked for them. */
 const TURN_GRACE_MS = 30_000;
@@ -373,8 +377,11 @@ type Game = {
   tastes: Tastes;
   stage: Stage;
   room: Room;
-  /** The cards for the turn order, while they're being drawn. */
+  /** The cards for the turn order, while they're being drawn. Null after Start until
+      every cat is ready, while the table waits. */
   draw: Draw | null;
+  /** After Start, the cats ready to play (you, once you've pressed it). */
+  ready: PlayerId[];
   /** What you're bringing, once you've pressed Start. */
   bring: Bring | null;
 };
@@ -392,6 +399,7 @@ function waitingGame(stage: Stage, room: Room): Game {
     stage,
     room,
     draw: null,
+    ready: [],
     bring: null,
   };
 }
@@ -403,15 +411,24 @@ const HOME: Game = waitingGame('home', {
   host: null,
 });
 
-function playingGame(bring: Bring, players: Player[], order: PlayerId[], room: Room): Game {
+/** The table's gifts, made at Start so each can pop into the middle as its cat gets
+    ready, and stay put when the game starts. */
+function tableState(bring: Bring, players: Player[], room: Room): GameState {
+  return newGame(players, Math.random, { [YOU]: bring }, undefined, {
+    trading: room.settings.trading,
+  });
+}
+
+/** The game, once the order is drawn: the table's gifts as they were, in that order. */
+function playingGame(table: GameState, bring: Bring, order: PlayerId[], room: Room): Game {
+  const players = table.players;
   return {
-    state: newGame(players, Math.random, { [YOU]: bring }, order, {
-      trading: room.settings.trading,
-    }),
+    state: { ...table, order },
     tastes: makeTastes(botIds(players)),
     stage: 'playing',
     room,
     draw: null,
+    ready: [],
     bring,
   };
 }
@@ -646,18 +663,16 @@ export default function ElephantRoulette() {
     setNudges((n) => ({ ...n, [gift]: (n[gift] ?? 0) + 1 }));
   };
 
+  // Start takes you to the table, ready. The cards come out once every cat is ready
   const start = () => {
     if (!bring) return;
     setReactions([]);
-    const opensAt = Date.now() + DRAW_COUNTDOWN_S * 1000;
     setGame((g) => ({
       ...g,
       stage: 'drawing',
-      draw: newDraw(
-        tableBeforeStart.map((p) => p.id),
-        Math.random,
-        opensAt
-      ),
+      state: tableState(bring, tableBeforeStart, g.room),
+      draw: null,
+      ready: [YOU],
       bring,
     }));
   };
@@ -730,6 +745,45 @@ export default function ElephantRoulette() {
     return () => pending.forEach(clearTimeout);
   }, []);
 
+  // After Start, each bot gets ready in its own time, with a thumbs up. Once every cat
+  // is, the cards come out and the countdown starts
+  const readyTimers = useRef(new Map<PlayerId, ReturnType<typeof setTimeout>>());
+  const waitingReady = stage === 'drawing' && !draw;
+  useEffect(() => {
+    const pending = readyTimers.current;
+    if (!waitingReady) {
+      pending.forEach(clearTimeout);
+      pending.clear();
+      return;
+    }
+    const ids = tableBeforeStart.map((p) => p.id);
+    for (const id of ids) {
+      if (id === YOU || pending.has(id)) continue;
+      const timer = setTimeout(
+        () => {
+          pending.delete(id);
+          setGame((g) => {
+            if (g.stage !== 'drawing' || g.draw || g.ready.includes(id)) return g;
+            const ready = [...g.ready, id];
+            if (!ids.every((p) => ready.includes(p))) return { ...g, ready };
+            return {
+              ...g,
+              ready,
+              draw: newDraw(ids, Math.random, Date.now() + DRAW_COUNTDOWN_S * 1000),
+            };
+          });
+        },
+        BOT_READY_MS + Math.random() * BOT_READY_JITTER_MS
+      );
+      pending.set(id, timer);
+    }
+  }, [waitingReady, tableBeforeStart]);
+
+  useEffect(() => {
+    const pending = readyTimers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+
   // A grabbed card goes to its cat once nobody else has grabbed it in the same moment
   const settleAt = draw ? nextSettle(draw) : null;
   useEffect(() => {
@@ -747,7 +801,7 @@ export default function ElephantRoulette() {
     const bring = game.bring;
     const order = orderKey.split(',').map(Number);
     const timer = setTimeout(
-      () => setGame((g) => playingGame(bring, players, order, g.room)),
+      () => setGame((g) => playingGame(g.state, bring, order, g.room)),
       ORDER_SETTLE_MS
     );
     return () => clearTimeout(timer);
@@ -1159,6 +1213,7 @@ export default function ElephantRoulette() {
                     aria-label={
                       (/\d/.test(number) ? `${player.name}, number ${number}` : player.name) +
                       (state.left.includes(player.id) ? ', left the game' : '') +
+                      (waitingReady && game.ready.includes(player.id) ? ', ready' : '') +
                       (trading && state.doneTrading.includes(player.id)
                         ? ', done trading'
                         : trading && state.open.includes(player.id)
@@ -1169,7 +1224,19 @@ export default function ElephantRoulette() {
                     <Cat look={player.look} className="er-sprite" />
                     {/* A tile on the cat's outer top corner: its number, and once trading
                     starts, whether it's open to trade or done instead. Gone at the end */}
-                    {state.phase === 'done' && playing ? null : trading ? (
+                    {waitingReady ? (
+                      // After Start, a thumbs up once the cat is ready
+                      game.ready.includes(player.id) && (
+                        <span
+                          className="er-tile er-open"
+                          data-done=""
+                          title="Ready"
+                          aria-hidden="true"
+                        >
+                          {THUMBS_GLYPH}
+                        </span>
+                      )
+                    ) : state.phase === 'done' && playing ? null : trading ? (
                       state.doneTrading.includes(player.id) ? (
                         <span
                           className="er-tile er-open"
@@ -1236,6 +1303,32 @@ export default function ElephantRoulette() {
                   onPick={(card) => drawAct({ kind: 'pick', player: YOU, card, at: Date.now() })}
                 />
               )}
+
+              {/* After Start, each cat's gift pops into its spot in the middle once the cat
+              is ready, and goes again if it isn't any more. They make way for the cards,
+              and come back as the game starts */}
+              {stage === 'drawing' &&
+                state.gifts.map((gift) => (
+                  <span
+                    key={gift.id}
+                    className="er-gift er-arriving"
+                    style={{
+                      left: pct(giftPoint(state, gift, false).x),
+                      top: pct(giftPoint(state, gift, false).y),
+                    }}
+                    data-in={!draw && game.ready.includes(gift.broughtBy) ? '' : undefined}
+                    aria-hidden="true"
+                  >
+                    <span className="er-gift-art">
+                      <WrappedGift
+                        wrap={gift.wrap}
+                        ribbon={gift.ribbon}
+                        shape={gift.shape}
+                        className="er-sprite"
+                      />
+                    </span>
+                  </span>
+                ))}
 
               {/* The gifts come out once the order is drawn */}
               {playing &&
@@ -2216,7 +2309,10 @@ function guidance(
 ): Guidance {
   if (stage !== 'drawing' && stage !== 'playing') return { prompt: null, status: null };
   if (stage === 'drawing')
-    return draw ? drawGuidance(draw, players, throwLeft) : { prompt: null, status: null };
+    return draw
+      ? drawGuidance(draw, players, throwLeft)
+      : // Like Waiting for your turn…, at the top, since it's all that's happening
+        { prompt: { key: 'ready', text: 'Waiting for everyone to be ready…' }, status: null };
   const mine = giftOf(state, YOU);
   if (state.phase === 'trade') {
     const item = <GiftName item={mine!.item} />;

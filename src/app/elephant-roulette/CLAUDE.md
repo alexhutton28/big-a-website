@@ -64,6 +64,7 @@ developer. When talking with whoever is asking for changes here:
 - Before Start, you set up your cat and name and the gift you bring (all kept between
   visits). The bots bring dummy gifts in random boxes, each in a wrapping nobody else has
   while there are enough wrappings (7) to go round.
+- After Start, the table waits until every cat is ready (`Game.ready`; you are as soon as you press it, the bots after `BOT_READY_MS` plus up to `BOT_READY_JITTER_MS`; online, the other players once they've set up their gift). `Game.draw` stays null until then, and the last one ready deals the cards. Start also makes the table's gifts (`tableState`), so each pops into the pile as its cat gets ready (`.er-arriving`), and `playingGame` keeps them, adding the drawn order. This is the page's for now, not the rules'.
 - The turn order is drawn with cards: one face-down card per cat, numbered from 1, and
   after a 5-second countdown (`Draw.opensAt`) every cat grabs one. First come, first served: a card goes straight to the cat who
   grabbed it, unless others grabbed it at the same time (within `GRAB_WINDOW_MS`, 300ms).

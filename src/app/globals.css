@@ -1704,6 +1704,22 @@ body:has(.er-page[data-room='cocoa']) {
   scale: 2.6;
 }
 
+/* After Start, a gift pops into the middle once its cat is ready, with a little
+   bounce, and shrinks away if it isn't any more (or as the cards come out) */
+.er-arriving {
+  pointer-events: none;
+  opacity: 0;
+  scale: 0.3;
+  transition:
+    opacity var(--duration-unwrap) ease,
+    scale var(--duration-unwrap) cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.er-arriving[data-in] {
+  opacity: 1;
+  scale: 1;
+}
+
 /* The gift that just moved rides over everything else on its way */
 .er-gift[data-moving] {
   z-index: 2;
@@ -2489,12 +2505,12 @@ body:has(.er-page[data-room='cocoa']) {
 .er-rules-list {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-3);
+  gap: var(--spacing-4);
   margin: 0 0 var(--spacing-3);
   padding: 0;
   list-style: none;
   font-size: 16px;
-  line-height: 1.4;
+  line-height: 1.5;
 }
 
 .er-rules-list > li {
@@ -2715,11 +2731,17 @@ body:has(.er-page[data-room='cocoa']) {
   gap: var(--spacing-4);
 }
 
+/* The preview stretches to the fields beside it, from the top of Name to the bottom
+   of Link, with the gift in its middle */
 .er-gift-main {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: stretch;
   gap: var(--spacing-3);
+}
+
+.er-gift-preview {
+  justify-content: center;
 }
 
 .er-gift-choices {
@@ -2744,12 +2766,10 @@ body:has(.er-page[data-room='cocoa']) {
   white-space: nowrap;
 }
 
-/* A gift's name is longer than a cat's, so it wraps under the box */
+/* A gift's name sits on one line under the box, cut short with … when it's long, so
+   the preview never grows taller than the fields beside it */
 .er-gift-preview-name {
-  max-width: 96px;
   text-align: center;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .er-cat-options {
@@ -3825,6 +3845,7 @@ body:has(.er-page[data-room='cocoa']) {
   .er-gift[data-reveal] .er-gift-art,
   :where(.er-stage) .er-gift,
   .er-cat-drawer,
+  .er-arriving,
   .er-prompt,
   .er-prompt[data-shown] {
     transition: none;
