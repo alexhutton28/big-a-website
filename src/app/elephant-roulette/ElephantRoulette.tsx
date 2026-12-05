@@ -1128,6 +1128,7 @@ export default function ElephantRoulette() {
           history={history}
           onProfile={updateProfile}
           onPrefs={updatePrefs}
+          onClearHistory={() => historyStore.write('[]')}
         />
       )}
       {stage === 'home' && (
@@ -1174,8 +1175,9 @@ export default function ElephantRoulette() {
           <div
             className="er-stage-wrap"
             data-game={stage !== 'setup' ? '' : undefined}
-            // Trading's instructions run longer, so they get more room above the circle
-            data-trading={trading ? '' : undefined}
+            // Trading's instructions run longer, so they get more room above the circle.
+            // It keeps that room at the end, so the circle doesn't jump as the text fades
+            data-trading={trading || (over && state.settings.trading) ? '' : undefined}
           >
             <div
               className="er-stage"
@@ -2557,14 +2559,18 @@ function HomeCat({
   history,
   onProfile,
   onPrefs,
+  onClearHistory,
 }: {
   profile: Profile;
   prefs: Prefs;
   history: PastGame[];
   onProfile: (p: Profile) => void;
   onPrefs: (p: Prefs) => void;
+  onClearHistory: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  /** Whether Clear Game History is asking to be sure. */
+  const [clearing, setClearing] = useState(false);
   const name = profile.name.trim() || 'You';
   return (
     <>
@@ -2591,7 +2597,7 @@ function HomeCat({
           <div className="er-me-inner">
             <button
               type="button"
-              className="er-back"
+              className="er-button er-button-quiet er-me-back"
               // Focus starts here, so Escape and Tab work straight away
               autoFocus
               onClick={() => setOpen(false)}
@@ -2651,6 +2657,46 @@ function HomeCat({
                   ))}
                 </ul>
               )}
+              {/* Clearing can't be undone, so it asks first */}
+              {history.length > 0 &&
+                (clearing ? (
+                  <div className="er-me-confirm" role="group" aria-labelledby="er-me-clear-ask">
+                    <p id="er-me-clear-ask" className="er-me-confirm-text">
+                      {history.length === 1
+                        ? 'Clear your past game?'
+                        : `Clear all ${history.length} past games?`}{' '}
+                      This can&rsquo;t be undone.
+                    </p>
+                    <div className="er-me-confirm-actions">
+                      <button
+                        type="button"
+                        className="er-button er-button-quiet er-grow"
+                        autoFocus
+                        onClick={() => setClearing(false)}
+                      >
+                        Keep Them
+                      </button>
+                      <button
+                        type="button"
+                        className="er-button er-button-danger er-grow"
+                        onClick={() => {
+                          onClearHistory();
+                          setClearing(false);
+                        }}
+                      >
+                        Clear History
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="er-link-button er-me-clear"
+                    onClick={() => setClearing(true)}
+                  >
+                    Clear Game History
+                  </button>
+                ))}
             </section>
           </div>
         </div>

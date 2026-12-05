@@ -1765,16 +1765,12 @@ body:has(.er-page[data-room='cocoa']) {
   }
 }
 
-/* Gifts you can pick glow softly round their own shape, brighter when hovered: tinsel to
-   open, cranberry to steal, and spruce in the trade phase (a deal, not a steal) */
+/* Gifts you can pick glow round their own shape, brighter when hovered: tinsel to open
+   or steal, and spruce in the trade phase (a deal, not a steal) */
 .er-gift[data-can] {
   --er-can: var(--color-tinsel);
 
   cursor: pointer;
-}
-
-.er-gift[data-held][data-can] {
-  --er-can: var(--color-cranberry);
 }
 
 .er-gift[data-offer][data-can] {
@@ -1782,9 +1778,8 @@ body:has(.er-page[data-room='cocoa']) {
 }
 
 .er-gift[data-can] .er-gift-art {
-  filter: drop-shadow(
-    0 0 calc(var(--er-px) * 1.5) color-mix(in srgb, var(--er-can) 70%, transparent)
-  );
+  filter: drop-shadow(0 0 calc(var(--er-px) * 0.5) var(--er-can))
+    drop-shadow(0 0 calc(var(--er-px) * 2) color-mix(in srgb, var(--er-can) 80%, transparent));
   transition:
     scale var(--duration-travel) var(--ease-travel),
     filter var(--duration-fade) ease;
@@ -1792,8 +1787,8 @@ body:has(.er-page[data-room='cocoa']) {
 
 .er-gift[data-can]:hover .er-gift-art,
 .er-gift[data-can]:focus-visible .er-gift-art {
-  filter: drop-shadow(0 0 calc(var(--er-px) * 0.5) var(--er-can))
-    drop-shadow(0 0 calc(var(--er-px) * 2.5) var(--er-can));
+  filter: drop-shadow(0 0 calc(var(--er-px) * 0.75) var(--er-can))
+    drop-shadow(0 0 calc(var(--er-px) * 3) var(--er-can));
 }
 
 .er-gift[data-can]:focus-visible {
@@ -1946,6 +1941,11 @@ body:has(.er-page[data-room='cocoa']) {
   padding-bottom: calc(var(--spacing-5) + env(safe-area-inset-bottom));
 }
 
+/* Back, a quiet button at the top left */
+.er-me-back {
+  align-self: flex-start;
+}
+
 /* Sections on the page itself, split by a faint line, so the cat's choices (in rug)
    stand out the way they do in setup */
 .er-me-section {
@@ -1961,6 +1961,30 @@ body:has(.er-page[data-room='cocoa']) {
 
 .er-me-empty {
   margin: 0;
+}
+
+/* Clear Game History, under the past games, and the question it asks first */
+.er-me-clear {
+  align-self: flex-start;
+  padding-left: 0;
+}
+
+.er-me-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  padding: var(--spacing-3);
+  border: 2px solid color-mix(in srgb, var(--color-cranberry) 60%, transparent);
+}
+
+.er-me-confirm-text {
+  margin: 0;
+}
+
+.er-me-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-3);
 }
 
 /* Past games, newest first: the game and when, then what you went home with and what
@@ -3462,6 +3486,12 @@ button.er-option:focus-visible {
   filter: brightness(1.1);
 }
 
+/* A button that can't be undone, like clearing your past games */
+.er-button-danger {
+  border-bottom-color: color-mix(in srgb, var(--color-cranberry) 60%, black);
+  background: var(--color-cranberry);
+}
+
 .er-button:active {
   border-bottom-width: 2px;
   transform: translateY(2px);
@@ -3502,7 +3532,8 @@ button.er-option:focus-visible {
 /* On the home page, the lobby and the setup panel the quiet buttons sit on the
    background, so they take the rug's color to stand out */
 .er-screen .er-button-quiet,
-.er-picker .er-button-quiet {
+.er-picker .er-button-quiet,
+.er-me .er-button-quiet {
   border-bottom-color: color-mix(in srgb, var(--color-rug) 60%, black);
   background: var(--color-rug);
 }
