@@ -249,13 +249,15 @@ html.limitless-check-scrollbar::-webkit-scrollbar-thumb {
 }
 
 /* Smoke: a filmed smoke burst (sprite from Codrops' CSS mask transitions) eats the cover
-   from the middle out, with soft edges and a haze that lingers */
+   from the middle out, with soft edges and a haze that lingers. The soft edges are baked
+   into the sprite: a live CSS blur on the masked cover redrew every frame and lagged on
+   phones. The cover overhangs the card by 20px, as it did with the blur, so the sprite
+   frames land on the card the same way. */
 .card-reveal-smoke .card-reveal-cover {
   inset: -20px;
   background: var(--color-abyss);
-  filter: blur(10px);
-  mask: url('/gtft-reveal-smoke.png') 0 0 / 2300% 100%;
-  animation: card-reveal-sprite 2.2s steps(22) 0.8s both;
+  mask: url('/gtft-reveal-smoke.webp') 0 0 / 2300% 100%;
+  animation: card-reveal-sprite 1.6s steps(22) 0.5s both;
 }
 
 @keyframes card-reveal-haze {
@@ -271,7 +273,7 @@ html.limitless-check-scrollbar::-webkit-scrollbar-thumb {
 
 .card-reveal-smoke .card-reveal-haze {
   background: var(--color-abyss);
-  animation: card-reveal-haze 3s ease-out both;
+  animation: card-reveal-haze 2.2s ease-out both;
 }
 
 /* Ink: the card bleeds in through the abyss cover like ink (sprite from Ryan Yu's ink
@@ -350,7 +352,7 @@ html.limitless-check-scrollbar::-webkit-scrollbar-thumb {
 }
 
 .card-reveal-finale[data-reveal='smoke'] {
-  --reveal-end: 3s;
+  --reveal-end: 2.1s;
 }
 
 .card-reveal-finale[data-reveal='ink'] {
