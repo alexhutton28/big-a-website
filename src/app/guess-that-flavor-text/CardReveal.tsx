@@ -7,7 +7,7 @@ import Star from './Star';
 // mask image that hasn't loaded hides the cover and would show the card.
 const REVEALS = {
   spotlight: { sprite: null },
-  smoke: { sprite: '/gtft-reveal-smoke.png' },
+  smoke: { sprite: '/gtft-reveal-smoke.webp' },
   ink: { sprite: '/gtft-reveal-ink.png' },
   zigzag: { sprite: null },
 } as const;
