@@ -80,15 +80,16 @@ export default function GameScreen({ round, score, onGuess, lastUpdatedLabel }: 
     const hoverClass =
       pendingGuess === null ? 'hover:border-blissey motion-safe:hover:scale-102' : '';
 
-    return `w-full min-[800px]:min-w-[300px] min-[800px]:h-full border-2 border-transparent outline-4 rounded transition-[outline-color,border-color] transition-transform duration-300 flex flex-col justify-center bg-butterfree cursor-pointer px-5 disabled:border-transparent disabled:cursor-default ${hoverClass}`;
+    return `w-full min-[800px]:min-w-[300px] min-[800px]:h-full lc-option border-2 border-transparent outline-4 outline-transparent rounded transition-[outline-color,border-color] transition-transform duration-300 flex flex-col justify-center bg-butterfree cursor-pointer px-5 disabled:border-transparent disabled:cursor-default ${hoverClass}`;
   };
 
   const getButtonOutlineColor = (side: GuessSide) => {
     const isChosen = pendingGuess === side;
     const showChosenResult = isChosen && showGuessResult;
 
+    // No result yet: leave the outline to the class (transparent) and the focus ring
     if (!showChosenResult) {
-      return 'transparent';
+      return undefined;
     }
 
     return side === winningSide ? 'var(--color-bulbasaur)' : 'var(--color-scizor)';

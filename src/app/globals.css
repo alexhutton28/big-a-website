@@ -45,6 +45,53 @@ body {
   font-family: var(--font-lato), sans-serif;
 }
 
+/* Shared focus ring, for keyboard users only: 2px, 2px out, in the page's
+   --focus-ring color (the text color where a page sets none, as in the header).
+   In the base layer, so a utility like outline-none still wins. Text fields match
+   :focus-visible on a tap or click too, so they only ring after Tab (FocusSource). */
+@layer base {
+  /* The ring's color is set before focus too, so buttons that transition
+     outline-color (transition-colors) don't fade it in from their text color */
+  * {
+    outline-color: var(--focus-ring, currentColor);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring, currentColor);
+    outline-offset: 2px;
+  }
+
+  html:not([data-focus-source='keyboard'])
+    :is(input:not([type='checkbox'], [type='radio']), textarea, [contenteditable]):focus-visible {
+    outline: none;
+  }
+}
+
+.art-page {
+  --focus-ring: var(--color-mahogany);
+}
+
+.dot-gradient-bg {
+  --focus-ring: var(--color-tide);
+}
+
+.limitless-check-page {
+  --focus-ring: var(--color-houndoom);
+}
+
+/* GTFT's guess input has no outline of its own; the box around it rings instead */
+html[data-focus-source='keyboard'] .gtft-guess-box:has(input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Limitless Check's answer buttons use their 4px outline for right and wrong, which
+   only shows once they're disabled, so the ring takes it over while one is enabled */
+.lc-option:enabled:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 /* Buttons, links and images are things to press, not text to select: no selection
    highlight from a double-click, drag or select-all, and images can't be dragged off */
 button,
@@ -249,13 +296,15 @@ html.limitless-check-scrollbar::-webkit-scrollbar-thumb {
 }
 
 /* Smoke: a filmed smoke burst (sprite from Codrops' CSS mask transitions) eats the cover
-   from the middle out, with soft edges and a haze that lingers */
+   from the middle out, with soft edges and a haze that lingers. The soft edges are baked
+   into the sprite: a live CSS blur on the masked cover redrew every frame and lagged on
+   phones. The cover overhangs the card by 20px, as it did with the blur, so the sprite
+   frames land on the card the same way. */
 .card-reveal-smoke .card-reveal-cover {
   inset: -20px;
   background: var(--color-abyss);
-  filter: blur(10px);
-  mask: url('/gtft-reveal-smoke.png') 0 0 / 2300% 100%;
-  animation: card-reveal-sprite 2.2s steps(22) 0.8s both;
+  mask: url('/gtft-reveal-smoke.webp') 0 0 / 2300% 100%;
+  animation: card-reveal-sprite 1.6s steps(22) 0.5s both;
 }
 
 @keyframes card-reveal-haze {
@@ -271,7 +320,7 @@ html.limitless-check-scrollbar::-webkit-scrollbar-thumb {
 
 .card-reveal-smoke .card-reveal-haze {
   background: var(--color-abyss);
-  animation: card-reveal-haze 3s ease-out both;
+  animation: card-reveal-haze 2.2s ease-out both;
 }
 
 /* Ink: the card bleeds in through the abyss cover like ink (sprite from Ryan Yu's ink
@@ -350,7 +399,7 @@ html.limitless-check-scrollbar::-webkit-scrollbar-thumb {
 }
 
 .card-reveal-finale[data-reveal='smoke'] {
-  --reveal-end: 3s;
+  --reveal-end: 2.1s;
 }
 
 .card-reveal-finale[data-reveal='ink'] {
@@ -1061,6 +1110,8 @@ body:has(.er-page[data-room='cocoa']) {
 }
 
 .er-page {
+  --focus-ring: var(--color-tinsel);
+
   /* The feed shows three lines of 14px text at 1.5 line height */
   --er-feed-height: calc(14px * 1.5 * 3);
 
