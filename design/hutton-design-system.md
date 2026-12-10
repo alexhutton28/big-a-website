@@ -7,7 +7,7 @@
 
 This system records the site as it is today. Where the code differs, it is tracked in the issues under Known gaps and changes when that work is done: existing code is not rewritten to match.
 
-**Version 1.5 · November 6, 2026 · Design owner: Alex Hutton · Size: small**
+**Version 1.6 · December 10, 2026 · Design owner: Alex Hutton · Size: small**
 
 | Look                   | Page System                              | Route                     |
 | ---------------------- | ---------------------------------------- | ------------------------- |
@@ -111,7 +111,10 @@ Seven steps, from 2px to 128px, the HuttonDesign default. Tailwind's numbered sp
 
 ### Focus
 
-- There is no shared focus ring yet ([#47](https://github.com/alexhutton28/big-a-website/issues/47)). Each page handles focus itself.
+- One shared ring, for keyboard users only: `:focus-visible` gets a 2px solid outline, 2px out, in `--focus-ring`. It's in the base layer of `globals.css`, so Tailwind utilities still win.
+- Each page sets `--focus-ring` on its page class: `mahogany` (Art Something), `tide` (Guess That Flavor Text), `houndoom` (Limitless Check), `tinsel` (Elephant Roulette). With none set, as in the header and on Home, it's the text color.
+- Text fields match `:focus-visible` on a tap, click or `focus()` call too, so they only ring after Tab. `src/components/FocusSource.tsx` marks `<html>` with `data-focus-source` (`keyboard` or `pointer`).
+- Home's cards and social links keep their starlight glow instead of the ring. Elephant Roulette's gifts, cards, feed and fields keep their own focus styles.
 
 ## 11. Motion
 
@@ -170,11 +173,11 @@ Places where the token rules do not apply. Keep raw values in named constants, m
 ## 15. Known gaps
 
 - [#43](https://github.com/alexhutton28/big-a-website/issues/43): type tokens, and moving the other pages onto the radius tokens
-- [#47](https://github.com/alexhutton28/big-a-website/issues/47): a shared focus ring
 - [#48](https://github.com/alexhutton28/big-a-website/issues/48): Limitless Check's off-grid breakpoints
 
 ## 16. Changelog
 
+- **December 10, 2026 · v1.6:** a shared focus ring for keyboard users ([#47](https://github.com/alexhutton28/big-a-website/issues/47)).
 - **November 6, 2026 · v1.5:** tcgTierStack moved to its own repo, [TierBinder](https://github.com/alexhutton28/tierbinder), so its Page System is gone and the radius tokens are unused for now ([#72](https://github.com/alexhutton28/big-a-website/issues/72)).
 - **November 5, 2026 · v1.4:** tcgTierStack replaces the site header with its own top bar and stops using `radius-medium`.
 - **November 5, 2026 · v1.3:** Radius tokens added (4, 8 and 16px, plus full), first used by tcgTierStack ([#43](https://github.com/alexhutton28/big-a-website/issues/43)). Feather recorded as the icon source. `space-button` added for buttons' side padding.
