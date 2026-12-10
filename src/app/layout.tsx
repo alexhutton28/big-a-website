@@ -3,6 +3,7 @@ import { Barlow, Google_Sans_Flex, Lato } from 'next/font/google';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
+import FocusSource from '../components/FocusSource';
 import Header from '../components/Header';
 
 const lato = Lato({
@@ -72,6 +73,7 @@ export default function RootLayout({
       <body
         className={`${lato.variable} ${barlow.variable} ${googleSansFlex.variable} antialiased bg-white text-black`}
       >
+        <FocusSource />
         <Header />
         <main>{children}</main>
         <Analytics />

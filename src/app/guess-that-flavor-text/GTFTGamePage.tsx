@@ -306,7 +306,7 @@ export default function GTFTGamePage({
         {/* relative: the search results sit under this row, whether or not the pill is above it */}
         <div className="relative flex items-start gap-4 mb-3">
           <div
-            className={`flex items-center flex-1 min-w-0 min-h-[52px] border border-slate px-4 py-3 bg-white outline-none mb-0 rounded gap-3 ${shaking ? 'shake' : ''}`}
+            className={`gtft-guess-box flex items-center flex-1 min-w-0 min-h-[52px] border border-slate px-4 py-3 bg-white outline-none mb-0 rounded gap-3 ${shaking ? 'shake' : ''}`}
           >
             {selectedPokemon && (
               <Image
