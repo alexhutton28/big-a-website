@@ -7,7 +7,7 @@
 
 This system records the site as it is today. Where the code differs, it is tracked in the issues under Known gaps and changes when that work is done: existing code is not rewritten to match.
 
-**Version 1.6 · December 10, 2026 · Design owner: Alex Hutton · Size: small**
+**Version 1.7 · December 10, 2026 · Design owner: Alex Hutton · Size: small**
 
 | Look                   | Page System                              | Route                     |
 | ---------------------- | ---------------------------------------- | ------------------------- |
@@ -154,7 +154,7 @@ Shared components are in `src/components/`. Everything else belongs to a page.
 
 ### Header
 
-- Sticky, colored per page. Hidden on the home page, which has its own title.
+- Sticky, colored per page. Hidden on the home page, which has its own title, and on Elephant Roulette, which takes the whole screen (clear of the iPhone notch with `env(safe-area-inset-top)`).
 
 ## 14. Exceptions
 
@@ -177,6 +177,7 @@ Places where the token rules do not apply. Keep raw values in named constants, m
 
 ## 16. Changelog
 
+- **December 10, 2026 · v1.7:** Elephant Roulette goes without the site header.
 - **December 10, 2026 · v1.6:** a shared focus ring for keyboard users ([#47](https://github.com/alexhutton28/big-a-website/issues/47)).
 - **November 6, 2026 · v1.5:** tcgTierStack moved to its own repo, [TierBinder](https://github.com/alexhutton28/tierbinder), so its Page System is gone and the radius tokens are unused for now ([#72](https://github.com/alexhutton28/big-a-website/issues/72)).
 - **November 5, 2026 · v1.4:** tcgTierStack replaces the site header with its own top bar and stops using `radius-medium`.

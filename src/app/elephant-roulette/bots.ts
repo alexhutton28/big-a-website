@@ -11,6 +11,7 @@ import {
   currentPlayer,
   giftOf,
   legalActions,
+  middleGifts,
 } from './game';
 
 /** Taste per bot per dummy gift (by name): added to the gift's appeal. */
@@ -53,6 +54,10 @@ export function chooseBotTrade(
     const accept = worth(state, tastes, bot, incoming.gives) > mine - (random() < 0.2 ? 1 : 0);
     return { kind: 'answer', player: bot, offer: incoming.id, accept };
   }
+
+  // A better gift in the middle is there for the taking
+  const better = middleGifts(state).find((g) => worth(state, tastes, bot, g.id) > mine);
+  if (better && random() < 0.5) return { kind: 'swapMiddle', player: bot, gift: better.id };
 
   const wanted = state.gifts
     .filter((g) => g.holder !== null && g.holder !== bot)

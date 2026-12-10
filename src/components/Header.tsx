@@ -7,13 +7,13 @@ import { usePathname } from 'next/navigation';
 export default function Header() {
   const pathname = usePathname();
   // The home page has its own title and is where the header links to, so it goes
-  // without; the sky runs to the top of the screen instead
-  if (pathname === '/') return null;
+  // without; the sky runs to the top of the screen instead. Elephant Roulette goes
+  // without too, so the game gets the whole screen
+  if (pathname === '/' || pathname.startsWith('/elephant-roulette')) return null;
 
   const isLimitlessCheckPage = pathname.startsWith('/limitless-check');
   const isArtSomethingPage = pathname === '/art-something';
   const isGuessThatFlavorTextPage = pathname.startsWith('/guess-that-flavor-text');
-  const isElephantRoulettePage = pathname.startsWith('/elephant-roulette');
 
   let headerClassName = 'w-full bg-night text-white';
 
@@ -23,8 +23,6 @@ export default function Header() {
     headerClassName = 'w-full bg-mahogany text-white';
   } else if (isGuessThatFlavorTextPage) {
     headerClassName = 'w-full bg-splash text-white';
-  } else if (isElephantRoulettePage) {
-    headerClassName = 'w-full bg-hearth text-eggnog';
   }
 
   return (

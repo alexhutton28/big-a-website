@@ -169,16 +169,21 @@ export function applyDraw(draw: Draw, action: DrawAction): Draw {
     case 'settle': {
       const owners = [...draw.owners];
       const duels = [...draw.duels];
+      const shown = { ...draw.shown };
       let changed = false;
       const grabs = draw.grabs.map((grab, card) => {
         if (!grab || action.at - grab.at <= GRAB_WINDOW_MS) return grab;
         changed = true;
-        // Alone, the card is yours; together, it's rock paper scissors
+        // Alone, the card is yours; together, it's rock paper scissors, starting with no
+        // throws showing from an earlier duel
         if (grab.players.length === 1) owners[card] = grab.players[0];
-        else duels.push({ card, players: grab.players, throws: {}, startedAt: action.at });
+        else {
+          duels.push({ card, players: grab.players, throws: {}, startedAt: action.at });
+          grab.players.forEach((p) => delete shown[p]);
+        }
         return null;
       });
-      return changed ? { ...draw, owners, grabs, duels, round: draw.round + 1 } : draw;
+      return changed ? { ...draw, owners, grabs, duels, shown, round: draw.round + 1 } : draw;
     }
 
     case 'deal': {

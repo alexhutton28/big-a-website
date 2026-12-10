@@ -4,7 +4,14 @@
 // players join.
 
 import type { CatLook } from './cats';
-import { type Bring, type GiftItem, GIFTS, WRAP_COLORS, WRAP_SHAPES } from './gifts';
+import {
+  type Bring,
+  type GiftItem,
+  DEFAULT_RIBBONS,
+  GIFTS,
+  WRAP_COLORS,
+  WRAP_SHAPES,
+} from './gifts';
 
 /** A gift is frozen (can't be stolen again) after this many steals. */
 export const MAX_STEALS = 3;
@@ -23,8 +30,10 @@ export type Gift = {
   id: GiftId;
   /** What's inside. */
   item: GiftItem;
-  /** Index into `WRAPS` in sprites.ts. */
+  /** Index into `WRAPS` in sprites.tsx. */
   wrap: number;
+  /** Index into `RIBBONS` in sprites.tsx. */
+  ribbon: number;
   /** Index into `SHAPES` in sprites.ts: the box's shape and size. */
   shape: number;
   broughtBy: PlayerId;
@@ -42,7 +51,13 @@ export type GameEvent =
   | { kind: 'offer'; player: PlayerId; to: PlayerId; gives: GiftId; gets: GiftId }
   | { kind: 'decline'; player: PlayerId; from: PlayerId }
   | { kind: 'doneTrading'; player: PlayerId }
-  | { kind: 'rejoinTrading'; player: PlayerId };
+  | { kind: 'rejoinTrading'; player: PlayerId }
+  /** A player left the game; what they held went back to the middle. */
+  | { kind: 'leave'; player: PlayerId }
+  /** A player took an opened gift from the middle on their turn. */
+  | { kind: 'take'; player: PlayerId; gift: GiftId }
+  /** In the trade phase, a player swapped their gift for one in the middle. */
+  | { kind: 'swapMiddle'; player: PlayerId; gift: GiftId; given: GiftId };
 
 /** `trade` comes after the final swap when the game's settings have trading on. */
 export type Phase = 'main' | 'final' | 'trade' | 'done';
@@ -90,6 +105,9 @@ export type GameState = {
   declined: string[];
   /** The id the next offer gets. */
   nextOffer: number;
+  /** Players who left the game. The game goes on without them, and their gifts stay:
+      in the pile if still wrapped, or opened in the middle (`holder` null). */
+  left: PlayerId[];
 };
 
 /** What players do in the trade phase, any of them at any time. */
@@ -103,7 +121,9 @@ export type TradeAction =
   /** A player who was done jumps back in, while others are still trading. */
   | { kind: 'rejoin'; player: PlayerId }
   /** Ends the phase for everyone: when it's gone quiet, or (later) the host's call. */
-  | { kind: 'endTrading' };
+  | { kind: 'endTrading' }
+  /** A player swaps their gift for an opened one in the middle, no answer needed. */
+  | { kind: 'swapMiddle'; player: PlayerId; gift: GiftId };
 
 export type Action =
   { kind: 'open'; gift: GiftId } | { kind: 'steal'; gift: GiftId } | { kind: 'keep' };
@@ -130,12 +150,17 @@ export function newGame(
     ),
     random
   );
-  const gifts: Gift[] = players.map((p, i) => {
-    const bring = brings[p.id] ?? {
+  const dummyBring = (): Bring => {
+    const wrap = wraps.pop() ?? Math.floor(random() * WRAP_COLORS);
+    return {
       item: dummies.pop()!,
-      wrap: wraps.pop() ?? Math.floor(random() * WRAP_COLORS),
+      wrap,
+      ribbon: DEFAULT_RIBBONS[wrap],
       shape: Math.floor(random() * WRAP_SHAPES),
     };
+  };
+  const gifts: Gift[] = players.map((p, i) => {
+    const bring = brings[p.id] ?? dummyBring();
     return {
       id: i,
       ...bring,
@@ -167,7 +192,90 @@ export function newGame(
     tradeMoves: 0,
     declined: [],
     nextOffer: 0,
+    left: [],
   };
+}
+
+/** The players still in the game. */
+export function presentPlayers(state: GameState): Player[] {
+  return state.players.filter((p) => !state.left.includes(p.id));
+}
+
+/** Opened gifts nobody holds: a leaver's, or left over once everyone has one. */
+export function middleGifts(state: GameState): Gift[] {
+  return state.gifts.filter((g) => g.opened && g.holder === null);
+}
+
+/** Once every player still in has had their turn: the first player's final swap, with
+    any gift left wrapped (the leavers') opened in the middle. With nobody left, the end. */
+function afterTurns(state: GameState): GameState {
+  if (state.order.length === 0) return { ...state, phase: 'done' };
+  // Someone who was just stolen from still gets their turn, even if the order's run out
+  // (the stealer left)
+  if (state.turn < state.order.length || state.stolenFrom !== null) return state;
+  const gifts = state.gifts.map((g) => (g.opened ? g : { ...g, opened: true }));
+  return { ...state, gifts, phase: 'final' };
+}
+
+/** A player leaves. The game goes on: their turn passes to the next player, and their
+    gift stays, wrapped in the pile or opened in the middle, for others to take. */
+export function leave(state: GameState, player: PlayerId): GameState {
+  if (
+    state.phase === 'done' ||
+    state.left.includes(player) ||
+    !state.players.some((p) => p.id === player)
+  )
+    return state;
+  const gifts = state.gifts.map((g) => (g.holder === player ? { ...g, holder: null } : g));
+  const base = {
+    ...state,
+    gifts,
+    left: [...state.left, player],
+    log: [...state.log, { kind: 'leave', player } as GameEvent],
+  };
+
+  if (state.phase === 'trade') {
+    const doneTrading = state.doneTrading.filter((p) => p !== player);
+    const offers = state.offers.filter((o) => o.from !== player && o.to !== player);
+    const everyone = presentPlayers(base).every((p) => doneTrading.includes(p.id));
+    return {
+      ...base,
+      open: state.open.filter((p) => p !== player),
+      offers: everyone ? [] : offers,
+      doneTrading,
+      phase: everyone ? 'done' : 'trade',
+      tradeMoves: state.tradeMoves + 1,
+    };
+  }
+
+  // Out of the turn order. Turns already taken stay counted, and a turn that was theirs
+  // passes to whoever's next
+  const at = state.order.indexOf(player);
+  const order = state.order.filter((p) => p !== player);
+  if (state.phase === 'final') {
+    // The final swap was theirs: it's over
+    if (at === 0) return { ...base, order, phase: afterFinal(state) };
+    return { ...base, order };
+  }
+  // `turn` counts the places in the order that are done. A player whose place is done
+  // takes one with them. So does a player who stole and left before the one they stole
+  // from moved: that cat's move finishes the place, which is now the next player's.
+  // And a player who leaves while it's their turn after a steal doesn't hand the turn
+  // back to whoever stole from them: that place is done, and the order moves on. If the
+  // place was their own, dropping it from the order already moves on, so the next cat
+  // isn't skipped (they'd end up with no gift)
+  const stolenFromThem = state.stolenFrom === player;
+  let turn = state.turn;
+  if (at >= 0 && at < state.turn) turn -= 1;
+  else if (at === state.turn && state.stolenFrom !== null && !stolenFromThem) turn -= 1;
+  if (stolenFromThem && at !== state.turn) turn += 1;
+  return afterTurns({
+    ...base,
+    order,
+    turn,
+    stolenFrom: stolenFromThem ? null : state.stolenFrom,
+    lostGift: stolenFromThem ? null : state.lostGift,
+  });
 }
 
 /** Whose move it is, or null once the game is over. */
@@ -192,12 +300,20 @@ export function legalActions(state: GameState): Action[] {
 
   // Gifts someone else holds that can still change hands
   const takeable = state.gifts.filter(
-    (g) => g.opened && g.holder !== player && !isFrozen(g) && g.id !== state.lostGift
+    (g) =>
+      g.opened &&
+      g.holder !== null &&
+      g.holder !== player &&
+      !isFrozen(g) &&
+      g.id !== state.lostGift
   );
 
   if (state.phase === 'final') {
     return [{ kind: 'keep' }, ...takeable.map((g) => ({ kind: 'steal', gift: g.id }) as const)];
   }
+
+  // Opened gifts in the middle (a leaver's) can be taken like a steal, from nobody
+  const middle = middleGifts(state);
 
   // A player can't open the gift they brought, unless it's the only one left
   const wrapped = state.gifts.filter((g) => !g.opened);
@@ -206,7 +322,7 @@ export function legalActions(state: GameState): Action[] {
 
   return [
     ...openable.map((g) => ({ kind: 'open', gift: g.id }) as const),
-    ...takeable.map((g) => ({ kind: 'steal', gift: g.id }) as const),
+    ...[...takeable, ...middle].map((g) => ({ kind: 'steal', gift: g.id }) as const),
   ];
 }
 
@@ -243,20 +359,23 @@ export function applyAction(state: GameState, action: Action): GameState {
     };
   }
 
-  if (action.kind === 'open' && gift) {
+  // Opening a gift, or taking one from the middle, ends the turn. Once everyone holds a
+  // gift, the first player gets one last chance to swap
+  if ((action.kind === 'open' || gift!.holder === null) && gift) {
+    const taking = gift.opened;
     gift.opened = true;
     gift.holder = player;
-    const turn = state.turn + 1;
-    return {
+    return afterTurns({
       ...state,
       gifts,
-      turn,
+      turn: state.turn + 1,
       stolenFrom: null,
       lostGift: null,
-      // Once everyone holds a gift, the first player gets one last chance to swap
-      phase: turn >= state.order.length ? 'final' : 'main',
-      log: [...state.log, { kind: 'open', player, gift: gift.id }],
-    };
+      log: [
+        ...state.log,
+        taking ? { kind: 'take', player, gift: gift.id } : { kind: 'open', player, gift: gift.id },
+      ],
+    });
   }
 
   // Steal: the player who lost the gift goes next
@@ -316,7 +435,7 @@ function trade(state: GameState, action: TradeAction): GameState {
       // They're out: closed to offers, and every offer to or from them is off
       const open = state.open.filter((p) => p !== action.player);
       const offers = state.offers.filter((o) => o.from !== action.player && o.to !== action.player);
-      const everyone = state.players.every((p) => doneTrading.includes(p.id));
+      const everyone = presentPlayers(state).every((p) => doneTrading.includes(p.id));
       return {
         ...state,
         doneTrading,
@@ -333,6 +452,29 @@ function trade(state: GameState, action: TradeAction): GameState {
         ...state,
         doneTrading: state.doneTrading.filter((p) => p !== action.player),
         log: [...state.log, { kind: 'rejoinTrading', player: action.player }],
+      };
+    }
+
+    case 'swapMiddle': {
+      const own = giftOf(state, action.player);
+      const wanted = middleGifts(state).find((g) => g.id === action.gift);
+      if (!own || !wanted || state.doneTrading.includes(action.player)) return state;
+      const gifts = state.gifts.map((g) =>
+        g.id === own.id
+          ? { ...g, holder: null }
+          : g.id === wanted.id
+            ? { ...g, holder: action.player }
+            : g
+      );
+      return {
+        ...state,
+        gifts,
+        // Offers for the gift that went to the middle are out of date
+        offers: state.offers.filter((o) => o.gives !== own.id && o.gets !== own.id),
+        log: [
+          ...state.log,
+          { kind: 'swapMiddle', player: action.player, gift: wanted.id, given: own.id },
+        ],
       };
     }
 
