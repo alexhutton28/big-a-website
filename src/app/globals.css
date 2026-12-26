@@ -2393,8 +2393,23 @@ body:has(.er-page[data-room='cocoa']) {
   border: none;
 }
 
-.er-settings-body:disabled {
-  opacity: 0.6;
+/* Fades in when the host has just handed it to you */
+.er-settings[data-new] {
+  animation: er-fade-in var(--duration-fade) ease;
+}
+
+/* While another cat hosts: who it is and a button to ask them */
+.er-ask-host-text,
+.er-ask-host-wait {
+  margin: 0;
+}
+
+.er-ask-host-wait {
+  color: var(--color-ash);
+}
+
+.er-ask-host-button {
+  align-self: flex-start;
 }
 
 .er-settings-hint {
@@ -3589,6 +3604,12 @@ button.er-option:focus-visible {
   background: var(--color-rug);
 }
 
+/* Except on the lobby's rug panel, where they go back to the hearth */
+.er-screen .er-settings .er-button-quiet {
+  border-bottom-color: color-mix(in srgb, var(--color-hearth) 60%, black);
+  background: var(--color-hearth);
+}
+
 /* Start waits for a pick */
 .er-button:disabled {
   border-bottom-width: 4px;
@@ -3776,6 +3797,8 @@ button.er-option:focus-visible {
 
 /* An on and off switch: the checkbox is hidden, the track and knob show its state */
 .er-toggle {
+  /* Holds its hidden switch, so focusing it doesn't scroll the page elsewhere */
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--spacing-3);
@@ -3871,6 +3894,10 @@ button.er-option:focus-visible {
 
 .er-toggle-input {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   opacity: 0;
   pointer-events: none;
 }

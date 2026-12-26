@@ -171,6 +171,8 @@ export function LobbyScreen({
   onNext: () => void;
 }) {
   const youHost = host === null;
+  // Who just said yes to you hosting, to say so over the settings as they appear
+  const [gaveHost, setGaveHost] = useState<string | null>(null);
   const size = tableSize(settings, here);
   const botSeats = settings.cats - 1 - here.length;
   const fillers = settings.bots ? botSeats : 0;
@@ -227,7 +229,10 @@ export function LobbyScreen({
                     <button
                       type="button"
                       className="er-link-button"
-                      onClick={() => onHost(cat)}
+                      onClick={() => {
+                        setGaveHost(null);
+                        onHost(cat);
+                      }}
                       aria-label={`Make ${cat} the host`}
                     >
                       Make Host
@@ -250,14 +255,23 @@ export function LobbyScreen({
           </ul>
         </section>
 
-        <RoomSettingsPanel
-          settings={settings}
-          // Everyone already here keeps their seat
-          minCats={Math.max(MIN_CATS, here.length + 1)}
-          host={host}
-          onChange={onSettings}
-          onTakeHost={() => onHost(null)}
-        />
+        {youHost ? (
+          <RoomSettingsPanel
+            settings={settings}
+            // Everyone already here keeps their seat
+            minCats={Math.max(MIN_CATS, here.length + 1)}
+            gaveHost={gaveHost}
+            onChange={onSettings}
+          />
+        ) : (
+          <AskToHost
+            host={host}
+            onYes={() => {
+              setGaveHost(host);
+              onHost(null);
+            }}
+          />
+        )}
 
         <div className="er-lobby-actions">
           <button type="button" className="er-button er-button-quiet" onClick={onLeave}>
@@ -277,22 +291,63 @@ export function LobbyScreen({
   );
 }
 
-/** The host's settings. Anyone else sees them, and can ask to be host. */
+/** How long a bot host takes to say yes when you ask to host, plus up to the jitter. */
+const HOST_ANSWER_MS = 1200;
+const HOST_ANSWER_JITTER_MS = 1200;
+
+/** While another cat hosts, the settings are theirs: in their place, who hosts and a
+    button to ask them. Offline the host is a bot and says yes after a moment; online,
+    the host will choose. */
+function AskToHost({ host, onYes }: { host: string; onYes: () => void }) {
+  const [asked, setAsked] = useState(false);
+  const answer = useRef<number | undefined>(undefined);
+  // Leaving the lobby while waiting calls the question off
+  useEffect(() => () => window.clearTimeout(answer.current), []);
+  return (
+    <section className="er-settings er-ask-host" aria-labelledby="er-settings-title">
+      <h2 id="er-settings-title" className="er-section-title">
+        Game Settings
+      </h2>
+      <p className="er-ask-host-text">
+        {host} is the host, so {host} sets up the game.
+      </p>
+      {asked ? (
+        <p className="er-ask-host-wait" role="status">
+          Asked {host} to let you host. Waiting for an answer…
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="er-button er-button-quiet er-ask-host-button"
+          onClick={() => {
+            setAsked(true);
+            answer.current = window.setTimeout(
+              onYes,
+              HOST_ANSWER_MS + Math.random() * HOST_ANSWER_JITTER_MS
+            );
+          }}
+        >
+          Ask to Be Host
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** The host's settings, which only the host sees. */
 function RoomSettingsPanel({
   settings,
   minCats,
-  host,
+  gaveHost,
   onChange,
-  onTakeHost,
 }: {
   settings: RoomSettings;
   minCats: number;
-  host: string | null;
+  /** Who just made you the host, if anyone, so it can say so. */
+  gaveHost: string | null;
   onChange: (settings: RoomSettings) => void;
-  onTakeHost: () => void;
 }) {
   const set = (change: Partial<RoomSettings>) => onChange({ ...settings, ...change });
-  const locked = host !== null;
   // The price as it's being typed: it can be empty for a moment, and the slider follows
   // it once it's a number
   const [priceText, setPriceText] = useState(String(settings.price));
@@ -302,19 +357,21 @@ function RoomSettingsPanel({
   };
 
   return (
-    <section className="er-settings" aria-labelledby="er-settings-title">
+    <section
+      className="er-settings"
+      aria-labelledby="er-settings-title"
+      // Fades in when it's just been handed to you
+      data-new={gaveHost ? '' : undefined}
+    >
       <h2 id="er-settings-title" className="er-section-title">
         Game Settings
       </h2>
-      {locked && (
-        <p className="er-settings-note">
-          {host} is the host, so only {host} changes these.{' '}
-          <button type="button" className="er-link-button" onClick={onTakeHost}>
-            Be the Host
-          </button>
+      {gaveHost && (
+        <p className="er-settings-note" role="status">
+          {gaveHost} said yes, so you&rsquo;re the host now.
         </p>
       )}
-      <fieldset className="er-settings-body" disabled={locked}>
+      <fieldset className="er-settings-body">
         {/* Shows on the game's tag above, as it's typed */}
         <label className="er-field">
           <span className="er-field-label">Description</span>

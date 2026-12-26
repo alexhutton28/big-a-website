@@ -51,8 +51,9 @@ developer. When talking with whoever is asking for changes here:
   sets the theme (a guide for what to bring), the price (gifts worth it ±$5), 4 to 10
   cats (bots fill empty seats, and the cats already in keep theirs), Fill Empty Spaces with Bots (when it's off, only the
   cats who join play, and the game waits for at least 4: `RoomSettings.bots`,
-  `tableSize()`), trading on or off, and the room color. Make Host hands it to a cat in the lobby, which locks the settings
-  for you until you take it back (Be the Host); online, that's where it will matter.
+  `tableSize()`), trading on or off, and the room color. Make Host hands it to a cat in the lobby, which hides the settings
+  for you behind Ask to Be Host (`AskToHost`): a bot host says yes after `HOST_ANSWER_MS`
+  plus up to `HOST_ANSWER_JITTER_MS`; online, the host will choose, and that's where it will matter.
 - A player can leave at any time (`leave` in `game.ts`; offline, only you do, through
   Exit, so only the sim plays it). The game goes on: their turn passes on, and their
   gift stays, wrapped in the pile or opened in the middle (`holder` null). On a turn, a
