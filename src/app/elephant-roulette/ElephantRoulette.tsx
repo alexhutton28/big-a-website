@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,7 +21,6 @@ import {
   type Player,
   type PlayerId,
   type TradeAction,
-  DEFAULT_SETTINGS,
   MAX_STEALS,
   applyAction,
   applyTrade,
@@ -30,12 +30,14 @@ import {
   isFrozen,
   legalActions,
   newGame,
+  presentPlayers,
 } from './game';
 import {
   ACCESSORIES,
   COATS,
   DEFAULT_PROFILE,
   EYES,
+  FURS,
   MARKINGS,
   NAME_MAX,
   type CatLook,
@@ -47,13 +49,15 @@ import {
   type Bring,
   type GiftDraft,
   type GiftItem,
+  type Icon,
   DEFAULT_DRAFT,
   GIFT_LINK_MAX,
   GIFT_NAME_MAX,
-  ICONS,
   bringFrom,
+  iconsFor,
   cleanGiftName,
   cleanLink,
+  giftNameOf,
   parseDraft,
 } from './gifts';
 import {
@@ -75,7 +79,18 @@ import {
   leftToDeal,
   nextSettle,
 } from './draw';
-import { Cat, GiftItemSprite, SHAPE_NAMES, WRAPS, WrappedGift } from './sprites';
+import { Cat, GiftItemSprite, RIBBONS, SHAPE_NAMES, WRAPS, WrappedGift } from './sprites';
+import {
+  type RoomSettings,
+  type ThemeId,
+  DEFAULT_ROOM,
+  DEMO_LOBBIES,
+  budget,
+  tableSize,
+  themeName,
+} from './rooms';
+import { HomeScreen, LobbyScreen, HowToPlay, InfoTip } from './Lobby';
+import { addGame, parseHistory, pastGift, type PastGame } from './history';
 
 /** How long a gift takes to travel to the cat who chose it. Matches `duration-travel`. */
 const TRAVEL_MS = 1100;
@@ -95,6 +110,10 @@ const LAST_CARD_MS = 2000;
 const DRAW_STALL_MS = 10_000;
 /** How long the countdown before cards can be grabbed runs, in seconds. */
 const DRAW_COUNTDOWN_S = 5;
+/** After Start, how long each bot takes to pick its gift and get ready: at least the
+    first, plus up to the second at random. Online, it's the other players. */
+const BOT_READY_MS = 800;
+const BOT_READY_JITTER_MS = 2500;
 /** How long a cat can take over a turn before a countdown shows, and how long that
     countdown runs before a gift is picked for them. */
 const TURN_GRACE_MS = 30_000;
@@ -121,6 +140,8 @@ const BOT_TRADE_MS = 1600;
     goes to its cat. */
 const UNWRAP_WAIT_MS = 2000;
 const REVEAL_SHOW_MS = 1400;
+/** How long the note that a gift is locked stays up. */
+const NOTICE_MS = 3000;
 /** Where the picked gift stands while it's shown: just below the middle, since it grows
     upward from its bottom. */
 const REVEAL_Y = 60;
@@ -128,6 +149,12 @@ const REVEAL_Y = 60;
 const NUDGE_MS = 700;
 /** How far a nudged gift scoots, as a share of its own size. */
 const NUDGE_DISTANCE = 45;
+/** A travelling gift rises on an arc: this share of the distance at its highest, up to
+    `TRAVEL_LIFT_MAX` of the stage. */
+const TRAVEL_LIFT = 0.22;
+const TRAVEL_LIFT_MAX = 0.1;
+/** How many points along the arc the animation is drawn through. */
+const TRAVEL_STEPS = 16;
 
 /** Where things sit on the stage, as a percentage of its size. */
 const SEAT_RADIUS = 41;
@@ -139,43 +166,88 @@ const HELD_RADIUS = 27.5;
 /** While trading: how far from the middle each (bigger, named) gift's center sits, and
     half its height with its name, from its center to its bottom. */
 const TRADE_RADIUS = 24;
+/** Big tables have less room between the gifts while trading, so there the gifts stay
+    their size rather than growing by a quarter, and their names only show on hover or
+    a tap (as on phones) rather than under them. */
+const BIG_TABLE = 8;
+const tradeScale = (count: number) => (count >= BIG_TABLE ? 1 : 1.25);
+const namesUnder = (count: number) => count < BIG_TABLE;
 const TRADE_GIFT_HALF = 9;
-/** The two rows of wrapped gifts in the middle. */
-const PILE_ROWS = [
-  { y: 48, count: 4 },
-  { y: 60, count: 3 },
-];
+/** The rows of wrapped gifts in the middle, by how many gifts there are, and how far
+    apart the gifts in a row sit. Measured with the held gifts around them. */
+function pileRows(count: number): { y: number; count: number }[] {
+  if (count <= 4) return [{ y: 54, count }];
+  if (count <= 8)
+    return [
+      { y: 47, count: Math.ceil(count / 2) },
+      { y: 60, count: Math.floor(count / 2) },
+    ];
+  return [
+    { y: 44, count: 3 },
+    { y: 55, count: count - 6 },
+    { y: 66, count: 3 },
+  ];
+}
 const PILE_SPACING = 11;
-/** The fanned-out cards: how far apart, how much each tilts, and how much the ends dip. */
+/** The fanned-out cards: how far apart they spread at most, how much the end cards tilt,
+    and how far the ends dip, whatever the number of cards. */
 const FAN_Y = 48;
+const FAN_WIDTH = 36;
 const FAN_SPACING = 6;
-const FAN_TILT = 7;
-const FAN_DIP = 0.5;
+const FAN_END_TILT = 21;
+const FAN_END_DIP = 4.5;
+/** Where the countdown before the cards open stands: above the fan, clear of it. */
+const DRAW_COUNT_Y = 29;
 /** How far from the middle a cat's card sits once it's theirs: in front of the cat. */
 const CARD_RADIUS = 28;
 
 const YOU = 0;
 
+/** One pixel of the pixel art, as a share of the stage, by how many cats sit around it:
+    smaller for the big tables, so every gift still fits clear of the cats. */
+function pixelRatio(count: number) {
+  if (count <= 7) return 0.006;
+  if (count === 8) return 0.0056;
+  return 0.0052;
+}
+
 /** Where your cat and name, and the gift you're bringing, are kept between visits. */
 const PROFILE_KEY = 'elephant-roulette-profile';
 const GIFT_KEY = 'elephant-roulette-gift';
+/** Your own choices from the menu's Settings, kept between visits. */
+const PREFS_KEY = 'elephant-roulette-prefs';
+const HISTORY_KEY = 'elephant-roulette-games';
 
-/** You, then the six bots, each with their own look. */
-const PLAYERS: Player[] = [
-  { name: 'You', look: DEFAULT_PROFILE.look },
-  { name: 'Mochi', look: { coat: 1, markings: 1, eyes: 0, accessory: 0 } },
-  { name: 'Biscuit', look: { coat: 2, markings: 0, eyes: 1, accessory: 1 } },
-  { name: 'Pepper', look: { coat: 3, markings: 0, eyes: 3, accessory: 2 } },
-  { name: 'Noodle', look: { coat: 4, markings: 1, eyes: 0, accessory: 0 } },
-  { name: 'Waffles', look: { coat: 2, markings: 2, eyes: 2, accessory: 4 } },
-  { name: 'Juniper', look: { coat: 6, markings: 1, eyes: 2, accessory: 3 } },
-].map((p, id) => ({ ...p, id, isBot: id !== YOU }));
+/** The bots, in the order they take empty seats, each with their own look. */
+const BOT_ROSTER: { name: string; look: CatLook }[] = [
+  { name: 'Mochi', look: { coat: 1, markings: 1, eyes: 0, accessory: 0, fur: 0 } },
+  { name: 'Biscuit', look: { coat: 2, markings: 0, eyes: 1, accessory: 1, fur: 1 } },
+  { name: 'Pepper', look: { coat: 3, markings: 0, eyes: 3, accessory: 2, fur: 1 } },
+  { name: 'Noodle', look: { coat: 4, markings: 1, eyes: 0, accessory: 0, fur: 0 } },
+  { name: 'Waffles', look: { coat: 2, markings: 2, eyes: 2, accessory: 4, fur: 0 } },
+  { name: 'Juniper', look: { coat: 6, markings: 1, eyes: 2, accessory: 3, fur: 0 } },
+  { name: 'Tofu', look: { coat: 3, markings: 1, eyes: 1, accessory: 0, fur: 1 } },
+  { name: 'Pumpkin', look: { coat: 0, markings: 0, eyes: 2, accessory: 3, fur: 0 } },
+  { name: 'Clover', look: { coat: 7, markings: 2, eyes: 3, accessory: 2, fur: 1 } },
+];
 
-const BOTS = PLAYERS.filter((p) => p.isBot).map((p) => p.id);
-
-/** The host's choices for the game. There's no host yet, so for now they're fixed;
-    later the host will set them before Start (trading on or off, say). */
-const SETTINGS = DEFAULT_SETTINGS;
+/** The cats at a table of `count`: you, then the bots already in the lobby, then the
+    rest of the roster in the empty seats. */
+function tablePlayers(count: number, profile: Profile, here: string[] = []): Player[] {
+  const names = [
+    ...here,
+    ...BOT_ROSTER.map((b) => b.name).filter((name) => !here.includes(name)),
+  ].slice(0, count - 1);
+  return [
+    { id: YOU, name: profile.name.trim() || 'You', look: profile.look, isBot: false },
+    ...names.map((name, i) => ({
+      id: i + 1,
+      name,
+      look: BOT_ROSTER.find((b) => b.name === name)!.look,
+      isBot: true,
+    })),
+  ];
+}
 
 /** A value kept in localStorage between visits. The server renders the default (it
     can't see localStorage), then the browser switches to what's saved. If storage is
@@ -210,7 +282,30 @@ function storedValue(key: string) {
 
 const profileStore = storedValue(PROFILE_KEY);
 const giftStore = storedValue(GIFT_KEY);
+const prefsStore = storedValue(PREFS_KEY);
+const historyStore = storedValue(HISTORY_KEY);
 const noSnapshot = () => null;
+
+/** Your own choices, as opposed to the host's settings for the game. */
+type Prefs = { muteFeed: boolean };
+const DEFAULT_PREFS: Prefs = { muteFeed: false };
+
+function parsePrefs(data: unknown): Prefs | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const { muteFeed } = data as Record<string, unknown>;
+  return typeof muteFeed === 'boolean' ? { muteFeed } : null;
+}
+
+/** Whether this is a touch screen with no hover (a phone or tablet): there, a gift says
+    what it is on a first tap, and a second tap picks it. */
+const touchQuery = () => window.matchMedia('(hover: none)');
+const subscribeTouch = (listener: () => void) => {
+  const query = touchQuery();
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+};
+const readTouch = () => touchQuery().matches;
+const noTouch = () => false;
 
 /** Parses JSON from storage with a strict parser, falling back on anything off. */
 function parseStored<T>(text: string | null, parse: (data: unknown) => T | null, fallback: T): T {
@@ -219,13 +314,6 @@ function parseStored<T>(text: string | null, parse: (data: unknown) => T | null,
   } catch {
     return fallback;
   }
-}
-
-/** The players, with you as you've set yourself up. */
-function withProfile(profile: Profile): Player[] {
-  return PLAYERS.map((p) =>
-    p.id === YOU ? { ...p, name: profile.name.trim() || 'You', look: profile.look } : p
-  );
 }
 
 const EMOTES = [
@@ -259,8 +347,8 @@ const glyphOf = (emote: EmoteId) =>
 
 /** A hand pointing from a cat to the gift it holds, which sits toward the middle of the
     circle: whichever of the four is closest. */
-function nudgeGlyph(seat: number) {
-  const angle = seatAngle(seat);
+function nudgeGlyph(seat: number, count: number) {
+  const angle = seatAngle(seat, count);
   const dx = -Math.cos(angle);
   const dy = -Math.sin(angle);
   if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? '👉' : '👈';
@@ -277,70 +365,111 @@ function seeded(seed: number) {
   };
 }
 
-type Stage = 'lobby' | 'drawing' | 'playing';
+/** Where you are: the home page, a lobby, setting up your cat and gift, drawing the
+    turn order, or playing. */
+type Stage = 'home' | 'lobby' | 'setup' | 'drawing' | 'playing';
+
+/** The game you're in: its name, its host's settings, the bots already there, and who
+    hosts (you, or one of those bots by name). */
+type Room = { name: string; settings: RoomSettings; here: string[]; host: string | null };
+
 type Game = {
   state: GameState;
   tastes: Tastes;
   stage: Stage;
-  /** The cards for the turn order, while they're being drawn. */
+  room: Room;
+  /** The cards for the turn order, while they're being drawn. Null after Start until
+      every cat is ready, while the table waits. */
   draw: Draw | null;
+  /** After Start, the cats ready to play (you, once you've pressed it). */
+  ready: PlayerId[];
   /** What you're bringing, once you've pressed Start. */
   bring: Bring | null;
 };
 
-function lobbyGame(): Game {
+const botIds = (players: Player[]) => players.filter((p) => p.isBot).map((p) => p.id);
+
+/** A game that hasn't started: on the home page, in a lobby, or setting up. Its table
+    is the room's, with the default cat in your seat until you start. */
+function waitingGame(stage: Stage, room: Room): Game {
   const random = seeded(7);
+  const players = tablePlayers(tableSize(room.settings, room.here), DEFAULT_PROFILE, room.here);
   return {
-    state: newGame(PLAYERS, random),
-    tastes: makeTastes(BOTS, random),
-    stage: 'lobby',
+    state: newGame(players, random),
+    tastes: makeTastes(botIds(players), random),
+    stage,
+    room,
     draw: null,
+    ready: [],
     bring: null,
   };
 }
 
-function playingGame(bring: Bring, players: Player[], order: PlayerId[]): Game {
+const HOME: Game = waitingGame('home', {
+  name: '',
+  settings: DEFAULT_ROOM,
+  here: [],
+  host: null,
+});
+
+/** The table's gifts, made at Start so each can pop into the middle as its cat gets
+    ready, and stay put when the game starts. */
+function tableState(bring: Bring, players: Player[], room: Room): GameState {
+  return newGame(players, Math.random, { [YOU]: bring }, undefined, {
+    trading: room.settings.trading,
+  });
+}
+
+/** The game, once the order is drawn: the table's gifts as they were, in that order. */
+function playingGame(table: GameState, bring: Bring, order: PlayerId[], room: Room): Game {
+  const players = table.players;
   return {
-    state: newGame(players, Math.random, { [YOU]: bring }, order, SETTINGS),
-    tastes: makeTastes(BOTS),
+    state: { ...table, order },
+    tastes: makeTastes(botIds(players)),
     stage: 'playing',
+    room,
     draw: null,
+    ready: [],
     bring,
   };
 }
 
-/** The angle from the middle of the circle to a seat. You sit at the bottom. */
-function seatAngle(seat: number) {
-  return Math.PI / 2 + (seat * 2 * Math.PI) / PLAYERS.length;
+/** The angle from the middle of the circle to a seat, at a table of `count`. You sit at
+    the bottom. */
+function seatAngle(seat: number, count: number) {
+  return Math.PI / 2 + (seat * 2 * Math.PI) / count;
 }
 
-function seatPoint(seat: number) {
-  const angle = seatAngle(seat);
+function seatPoint(seat: number, count: number) {
+  const angle = seatAngle(seat, count);
   return { x: 50 + Math.cos(angle) * SEAT_RADIUS, y: 50 + Math.sin(angle) * SEAT_RADIUS };
 }
 
-/** Where a gift sits: its bottom center, as a percentage of the stage. */
-function giftPoint(state: GameState, gift: Gift) {
-  if (gift.holder !== null && state.phase === 'trade') {
+/** Where a gift sits: its bottom center, as a percentage of the stage. `trading` is
+    whether the table has changed over to trading (once the final swap has landed). */
+function giftPoint(state: GameState, gift: Gift, trading: boolean) {
+  if (gift.holder !== null && trading) {
     // While trading the gifts are bigger and named, so they come in from the cats and
     // sit centered on their spot rather than standing on it
-    const angle = seatAngle(gift.holder);
+    const angle = seatAngle(gift.holder, state.players.length);
+    const half = namesUnder(state.players.length) ? TRADE_GIFT_HALF : GIFT_HALF;
     return {
       x: 50 + Math.cos(angle) * TRADE_RADIUS,
-      y: 50 + Math.sin(angle) * TRADE_RADIUS + TRADE_GIFT_HALF,
+      y: 50 + Math.sin(angle) * TRADE_RADIUS + half,
     };
   }
   if (gift.holder !== null) {
     // Each cat's gift sits just in front of it, inside the circle with the pile
-    const angle = seatAngle(gift.holder);
+    const angle = seatAngle(gift.holder, state.players.length);
     return {
       x: 50 + Math.cos(angle) * HELD_RADIUS,
       y: 50 + Math.sin(angle) * HELD_RADIUS + GIFT_HALF,
     };
   }
-  // Wrapped gifts keep their own spot in the pile
+  // Wrapped gifts keep their own spot in the pile, and gifts in the middle (a leaver's)
+  // go back to theirs
   let slot = state.gifts.indexOf(gift);
-  for (const row of PILE_ROWS) {
+  for (const row of pileRows(state.gifts.length)) {
     if (slot < row.count) return { x: 50 + (slot - (row.count - 1) / 2) * PILE_SPACING, y: row.y };
     slot -= row.count;
   }
@@ -382,7 +511,7 @@ function useCountdown(
 }
 
 export default function ElephantRoulette() {
-  const [game, setGame] = useState<Game>(lobbyGame);
+  const [game, setGame] = useState<Game>(HOME);
   const [reactions, setReactions] = useState<Reaction[]>([]);
   /** How many times each gift has been nudged, so each nudge plays once. */
   const [nudges, setNudges] = useState<Record<GiftId, number>>({});
@@ -393,12 +522,48 @@ export default function ElephantRoulette() {
     [savedProfile]
   );
   const updateProfile = (next: Profile) => profileStore.write(JSON.stringify(next));
-  const players = useMemo(() => withProfile(profile), [profile]);
+  // The cats at the table: once the game is on, as they were when it started; before
+  // then, the room's table with you as you've set yourself up
+  const room = game.room;
+  const tableBeforeStart = useMemo(
+    () => tablePlayers(tableSize(room.settings, room.here), profile, room.here),
+    [room, profile]
+  );
+  const players = game.stage === 'playing' ? game.state.players : tableBeforeStart;
+  const seats = players.length;
+  const bots = botIds(players);
 
   const savedDraft = useSyncExternalStore(giftStore.subscribe, giftStore.read, noSnapshot);
   const draft = useMemo(() => parseStored(savedDraft, parseDraft, DEFAULT_DRAFT), [savedDraft]);
   const updateDraft = (next: GiftDraft) => giftStore.write(JSON.stringify(next));
   const bring = bringFrom(draft);
+
+  const savedPrefs = useSyncExternalStore(prefsStore.subscribe, prefsStore.read, noSnapshot);
+  const prefs = useMemo(() => parseStored(savedPrefs, parsePrefs, DEFAULT_PREFS), [savedPrefs]);
+  const updatePrefs = (next: Prefs) => prefsStore.write(JSON.stringify(next));
+
+  const savedHistory = useSyncExternalStore(historyStore.subscribe, historyStore.read, noSnapshot);
+  const history = useMemo(() => parseStored(savedHistory, parseHistory, []), [savedHistory]);
+
+  const touch = useSyncExternalStore(subscribeTouch, readTouch, noTouch);
+  /** The menu in the corner, and which of its screens is showing. */
+  const [menu, setMenu] = useState<'main' | 'settings' | 'exit' | null>(null);
+  /** Whether How to Play is open. */
+  const [help, setHelp] = useState(false);
+  /** Whether the pop-up with every gift icon is open. */
+  const [iconPicker, setIconPicker] = useState(false);
+  /** Whether the game-over box has been put away for the history once, so it comes
+      straight back rather than waiting for the prize again. */
+  const [endBack, setEndBack] = useState(false);
+  /** Changes the room (in the lobby, where the host sets it up). */
+  const setRoom = (next: Room) => setGame((g) => waitingGame(g.stage, next));
+  /** Whether the history is opened up big. */
+  const [logOpen, setLogOpen] = useState(false);
+  // Each screen of the menu starts on its first button, for keyboards
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (menu) menuRef.current?.querySelector<HTMLElement>('button, input')?.focus();
+  }, [menu]);
 
   const timers = useRef(new Set<ReturnType<typeof setTimeout>>());
   const reactionKey = useRef(0);
@@ -421,18 +586,51 @@ export default function ElephantRoulette() {
   const unwrap = (index: number, to: number) =>
     setRevealStep((r) => ({ index, step: r.index === index ? Math.max(r.step, to) : to }));
 
-  const legal = yourTurn && !revealing ? legalActions(state) : [];
   // The gifts that just changed hands: both of them, in a swap or a trade
   const moved =
-    lastEvent?.kind === 'swap' || lastEvent?.kind === 'trade'
+    lastEvent?.kind === 'swap' || lastEvent?.kind === 'trade' || lastEvent?.kind === 'swapMiddle'
       ? [lastEvent.gift, lastEvent.given]
-      : lastEvent?.kind === 'open' || lastEvent?.kind === 'steal'
+      : lastEvent?.kind === 'open' || lastEvent?.kind === 'steal' || lastEvent?.kind === 'take'
         ? [lastEvent.gift]
         : [];
   // A picked gift only travels once its reveal is over
   const lastMoved = revealing ? [] : moved;
-  const trading = playing && state.phase === 'trade';
+  // While a gift is still on its way to its cat, the next cat waits to light up. Keyed
+  // by the event itself, so a new game's first move isn't taken for an old one
+  const [landedEvent, setLandedEvent] = useState<GameEvent | null>(null);
+  const travelling = playing && lastMoved.length > 0 ? lastEvent! : null;
+  useEffect(() => {
+    if (travelling === null) return;
+    const timer = setTimeout(() => setLandedEvent(travelling), TRAVEL_MS);
+    return () => clearTimeout(timer);
+  }, [travelling]);
+  const landing = travelling !== null && landedEvent !== travelling;
+  // The final swap lands before the table changes over to trading
+  const settling = landing && lastEvent?.kind === 'swap';
+  const legal = yourTurn && !revealing && !landing ? legalActions(state) : [];
+  const trading = playing && state.phase === 'trade' && !settling;
   const yourGift = playing ? giftOf(state, YOU) : undefined;
+  const endRef = useRef<HTMLDivElement>(null);
+  const over = playing && state.phase === 'done';
+  // Once a game ends, it goes into your past games: what you brought and went home with
+  const recorded = useRef<GameState | null>(null);
+  useEffect(() => {
+    if (!over || !yourGift || recorded.current === state) return;
+    const brought = state.gifts.find((g) => g.broughtBy === YOU);
+    if (!brought) return;
+    recorded.current = state;
+    const saved = parseStored(historyStore.read(), parseHistory, []);
+    historyStore.write(
+      JSON.stringify(
+        addGame(saved, {
+          at: Date.now(),
+          room: room.name,
+          brought: pastGift(brought.item),
+          won: pastGift(yourGift.item),
+        })
+      )
+    );
+  }, [over, yourGift, state, room.name]);
   // Frozen gifts can't be stolen, but anything can be traded
   const canNudge = !!yourGift && state.phase !== 'done' && (trading || !isFrozen(yourGift));
 
@@ -468,28 +666,33 @@ export default function ElephantRoulette() {
     setNudges((n) => ({ ...n, [gift]: (n[gift] ?? 0) + 1 }));
   };
 
+  // Start takes you to the table, ready. The cards come out once every cat is ready
   const start = () => {
     if (!bring) return;
     setReactions([]);
-    const opensAt = Date.now() + DRAW_COUNTDOWN_S * 1000;
     setGame((g) => ({
       ...g,
       stage: 'drawing',
-      draw: newDraw(
-        PLAYERS.map((p) => p.id),
-        Math.random,
-        opensAt
-      ),
+      state: tableState(bring, tableBeforeStart, g.room),
+      draw: null,
+      ready: [YOU],
       bring,
     }));
   };
 
-  // Back to the lobby, with your cat and gift as they were
-  const playAgain = () => {
+  /** Goes to another screen, putting away anything left over from a game. */
+  const goTo = (stage: Stage, room: Room) => {
     setReactions([]);
     setNudges({});
-    setGame(lobbyGame());
+    setMenu(null);
+    setLogOpen(false);
+    setHelp(false);
+    setEndBack(false);
+    setGame(waitingGame(stage, room));
   };
+  // Another game in the same room, with your cat and gift as they were
+  const playAgain = () => goTo('setup', game.room);
+  const goHome = () => goTo('home', HOME.room);
 
   useEffect(() => {
     const pending = timers.current;
@@ -506,7 +709,7 @@ export default function ElephantRoulette() {
       pending.clear();
       return;
     }
-    for (const id of BOTS) {
+    for (const id of draw.players.filter((p) => p !== YOU)) {
       if (pending.has(id)) continue;
       const grabbing = canGrab(draw, id);
       if (!grabbing && !mustThrow(draw, id)) continue;
@@ -545,6 +748,45 @@ export default function ElephantRoulette() {
     return () => pending.forEach(clearTimeout);
   }, []);
 
+  // After Start, each bot gets ready in its own time, with a thumbs up. Once every cat
+  // is, the cards come out and the countdown starts
+  const readyTimers = useRef(new Map<PlayerId, ReturnType<typeof setTimeout>>());
+  const waitingReady = stage === 'drawing' && !draw;
+  useEffect(() => {
+    const pending = readyTimers.current;
+    if (!waitingReady) {
+      pending.forEach(clearTimeout);
+      pending.clear();
+      return;
+    }
+    const ids = tableBeforeStart.map((p) => p.id);
+    for (const id of ids) {
+      if (id === YOU || pending.has(id)) continue;
+      const timer = setTimeout(
+        () => {
+          pending.delete(id);
+          setGame((g) => {
+            if (g.stage !== 'drawing' || g.draw || g.ready.includes(id)) return g;
+            const ready = [...g.ready, id];
+            if (!ids.every((p) => ready.includes(p))) return { ...g, ready };
+            return {
+              ...g,
+              ready,
+              draw: newDraw(ids, Math.random, Date.now() + DRAW_COUNTDOWN_S * 1000),
+            };
+          });
+        },
+        BOT_READY_MS + Math.random() * BOT_READY_JITTER_MS
+      );
+      pending.set(id, timer);
+    }
+  }, [waitingReady, tableBeforeStart]);
+
+  useEffect(() => {
+    const pending = readyTimers.current;
+    return () => pending.forEach(clearTimeout);
+  }, []);
+
   // A grabbed card goes to its cat once nobody else has grabbed it in the same moment
   const settleAt = draw ? nextSettle(draw) : null;
   useEffect(() => {
@@ -561,7 +803,10 @@ export default function ElephantRoulette() {
     if (stage !== 'drawing' || !orderKey || !game.bring) return;
     const bring = game.bring;
     const order = orderKey.split(',').map(Number);
-    const timer = setTimeout(() => setGame(playingGame(bring, players, order)), ORDER_SETTLE_MS);
+    const timer = setTimeout(
+      () => setGame((g) => playingGame(g.state, bring, order, g.room)),
+      ORDER_SETTLE_MS
+    );
     return () => clearTimeout(timer);
   }, [stage, orderKey, game.bring, players]);
 
@@ -581,21 +826,24 @@ export default function ElephantRoulette() {
 
   // Bots take their turns on their own, once any reveal is over
   useEffect(() => {
-    if (turn === null || !PLAYERS[turn].isBot || revealing) return;
+    if (turn === null || !state.players[turn].isBot || revealing) return;
     const timer = setTimeout(
       () =>
         setGame((g) => ({ ...g, state: applyAction(g.state, chooseBotAction(g.state, g.tastes)) })),
       BOT_DELAY_MS
     );
     return () => clearTimeout(timer);
+    // The players are fixed for the game
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [turn, state.log.length, revealing]);
 
   // In the trade phase, every so often one bot answers an offer, opens up or makes one
   useEffect(() => {
     if (!trading) return;
     const timer = setInterval(() => {
-      const bots = [...BOTS].sort(() => Math.random() - 0.5);
-      for (const bot of bots) {
+      // The bots still in the game, in a random order
+      const inGame = bots.filter((id) => !state.left.includes(id));
+      for (const bot of inGame.sort(() => Math.random() - 0.5)) {
         const move = chooseBotTrade(state, game.tastes, bot);
         if (!move) continue;
         if (move.kind === 'answer' && !move.accept) react(bot, 'no');
@@ -611,17 +859,19 @@ export default function ElephantRoulette() {
   // Bots react to each move once the gift lands, and clap at the end
   useEffect(() => {
     if (!playing || !lastEvent) return;
-    const others = (exclude: PlayerId[]) => BOTS.filter((id) => !exclude.includes(id));
+    // The bots still in the game, other than these
+    const others = (exclude: PlayerId[]) =>
+      bots.filter((id) => !exclude.includes(id) && !state.left.includes(id));
     const soon = (player: PlayerId, emote: EmoteId, extra = 0) =>
       later(() => react(player, emote), TRAVEL_MS + extra + Math.random() * 500);
 
     if (state.phase === 'done') {
       // Everyone claps for the end of the game
-      BOTS.forEach((id) => {
+      bots.forEach((id) => {
         const claps = 2 + Math.floor(Math.random() * 3);
         for (let i = 0; i < claps; i++) soon(id, 'clap', 300 + i * 650 + Math.random() * 400);
       });
-      soon(pickFrom(BOTS), 'love', 2400);
+      soon(pickFrom(bots), 'love', 2400);
       return;
     }
 
@@ -634,7 +884,7 @@ export default function ElephantRoulette() {
     }
 
     if (lastEvent.kind === 'steal' || lastEvent.kind === 'swap') {
-      if (PLAYERS[lastEvent.from].isBot)
+      if (state.players[lastEvent.from].isBot)
         soon(lastEvent.from, pickFrom(['grumpy', 'gasp'] as const));
       const watchers = others([lastEvent.player, lastEvent.from]);
       soon(pickFrom(watchers), pickFrom(['laugh', 'gasp'] as const), 300);
@@ -642,7 +892,7 @@ export default function ElephantRoulette() {
     } else if (lastEvent.kind === 'open' && Math.random() < 0.6) {
       // Once the gift has been unwrapped in the middle (at the latest)
       const opened = UNWRAP_WAIT_MS;
-      if (PLAYERS[lastEvent.player].isBot && Math.random() < 0.5)
+      if (state.players[lastEvent.player].isBot && Math.random() < 0.5)
         soon(lastEvent.player, 'love', opened);
       else
         soon(
@@ -658,7 +908,7 @@ export default function ElephantRoulette() {
 
     // Now and then the bot with the least appealing gift nudges it, hoping someone takes it
     const unloved = state.gifts
-      .filter((g) => g.holder !== null && PLAYERS[g.holder].isBot && !isFrozen(g))
+      .filter((g) => g.holder !== null && state.players[g.holder].isBot && !isFrozen(g))
       .filter((g) => g.holder !== lastEvent.player)
       .sort((a, b) => a.item.appeal - b.item.appeal)[0];
     if (unloved && Math.random() < 0.35) {
@@ -675,16 +925,41 @@ export default function ElephantRoulette() {
 
   /** The number on a cat's tile: its place in the order, or how its draw is going. */
   const numberOf = (id: PlayerId): string => {
-    if (playing) return String(state.order.indexOf(id) + 1);
+    // (A cat who left is out of the order, so it has no number)
+    if (playing) return state.order.includes(id) ? String(state.order.indexOf(id) + 1) : '';
     if (!draw) return '?';
     const card = cardOf(draw, id);
     if (card !== null) return String(draw.numbers[card]);
     return '?';
   };
 
-  /** In the trade phase, what clicking a gift does: offer yours for it. */
+  // A frozen gift can't be taken: tapping one on your turn says so, for a moment
+  const [notice, setNotice] = useState<number | null>(null);
+  const showLocked = () => {
+    const key = Date.now();
+    setNotice(key);
+    later(() => setNotice((n) => (n === key ? null : n)), NOTICE_MS);
+  };
+  const lockedFor = (gift: Gift) =>
+    yourTurn &&
+    !revealing &&
+    !landing &&
+    (state.phase === 'main' || state.phase === 'final') &&
+    gift.opened &&
+    gift.holder !== null &&
+    gift.holder !== YOU &&
+    isFrozen(gift);
+
+  /** In the trade phase, what clicking a gift does: offer yours for it, or swap yours
+      for it straight away when it's in the middle (a leaver's), with nobody to ask. */
   const offerFor = (gift: Gift) => {
-    if (!trading || gift.holder === null || !canOffer(state, YOU, gift.holder)) return undefined;
+    if (!trading || !yourGift || state.doneTrading.includes(YOU)) return undefined;
+    if (gift.holder === null && gift.opened)
+      return {
+        label: `Swap your ${yourGift.item.name} for the ${gift.item.name} in the middle`,
+        onOffer: () => trade({ kind: 'swapMiddle', player: YOU, gift: gift.id }),
+      };
+    if (gift.holder === null || !canOffer(state, YOU, gift.holder)) return undefined;
     const holder = gift.holder;
     return {
       label: `Offer your ${yourGift?.item.name} for ${players[holder].name}'s ${gift.item.name}`,
@@ -694,7 +969,7 @@ export default function ElephantRoulette() {
 
   /** Whose move it is: whose turn, or whoever still has to pick a card or throw. */
   const waitingOn = (id: PlayerId) => {
-    if (playing) return turn === id;
+    if (playing) return turn === id && !revealing && !landing;
     if (!draw) return false;
     return canGrab(draw, id) || mustThrow(draw, id);
   };
@@ -728,10 +1003,12 @@ export default function ElephantRoulette() {
     if (dealKey === null) return;
     const wait = dealKey.endsWith('last') ? LAST_CARD_MS : DRAW_STALL_MS;
     const timer = setTimeout(() => {
-      const cards = [...Array(PLAYERS.length).keys()].sort(() => Math.random() - 0.5);
+      const cards = [...Array(seats).keys()].sort(() => Math.random() - 0.5);
       drawAct({ kind: 'deal', at: Date.now(), cards });
     }, wait);
     return () => clearTimeout(timer);
+    // The table is fixed for the draw
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dealKey]);
 
   // A turn that runs past the grace time gets a countdown, and at zero a gift is picked
@@ -756,7 +1033,9 @@ export default function ElephantRoulette() {
   // countdown shows, and at zero trading ends for everyone
   // With only one cat left trading there's no one to trade with, so a short countdown
   // ends it; if someone rejoins, the usual quiet-trading rule is back
-  const traders = trading ? state.players.filter((p) => !state.doneTrading.includes(p.id)) : [];
+  const traders = trading
+    ? presentPlayers(state).filter((p) => !state.doneTrading.includes(p.id))
+    : [];
   const lastTrader = traders.length === 1;
   const tradeKey = trading && !lastTrader ? String(state.tradeMoves) : null;
   const lastTraderKey = trading && lastTrader ? `last-${state.doneTrading.join(',')}` : null;
@@ -804,12 +1083,25 @@ export default function ElephantRoulette() {
   const tradeLeft = lastLeft ?? quietLeft;
 
   const guide = guidance(game, players, turnLeft, tradeLeft, throwLeft);
+
+  // The countdown that's running, if any, for the corner of the big history
+  const clockLeft =
+    throwLeft ?? turnLeft ?? tradeLeft ?? (drawLeft !== null && drawLeft > 0 ? drawLeft : null);
+
+  // On touch screens, the gift tapped once says what it is (a second tap picks it). Any
+  // move clears it
+  const [peek, setPeek] = useState<{ gift: GiftId; moves: number } | null>(null);
+  const moves = state.log.length + state.tradeMoves;
+  const peeked = peek?.moves === moves ? peek.gift : null;
   // While a picked gift is shown, that's all that's going on
   const prompt: Prompt | null = revealing
     ? revealer === YOU && step === 0
       ? { key: `reveal-${revealIndex}`, text: 'Tap your gift to unwrap it!' }
       : null
-    : guide.prompt;
+    : // Your turn starts once the last gift has landed, and trading once the final swap has
+      (landing && yourTurn) || settling
+      ? null
+      : guide.prompt;
   const status = revealing
     ? revealer === YOU
       ? null
@@ -824,287 +1116,708 @@ export default function ElephantRoulette() {
   if (prompt && prompt.key !== lastPrompt?.key) setLastPrompt(prompt);
 
   return (
-    <div className="er-page fredoka">
-      <div className="er-stage-wrap">
-        <div
-          className="er-stage"
-          data-trading={trading ? '' : undefined}
-          data-revealing={revealing ? '' : undefined}
-        >
-          <div className="er-rug" aria-hidden="true" />
+    <div
+      className="er-page fredoka"
+      // The host's room color, from the lobby on
+      data-room={stage === 'home' ? undefined : room.settings.room}
+    >
+      {stage === 'home' && (
+        <HomeCat
+          profile={profile}
+          prefs={prefs}
+          history={history}
+          onProfile={updateProfile}
+          onPrefs={updatePrefs}
+          onClearHistory={() => historyStore.write('[]')}
+        />
+      )}
+      {stage === 'home' && (
+        <HomeScreen
+          lobbies={DEMO_LOBBIES}
+          cats={(name) => BOT_ROSTER.find((b) => b.name === name)!.look}
+          onCreate={() =>
+            goTo('lobby', {
+              name: `${profile.name.trim() || 'Your'}${profile.name.trim() ? '’s' : ''} Party`,
+              settings: DEFAULT_ROOM,
+              here: [],
+              host: null,
+            })
+          }
+          // A demo lobby's cats are bots, and they don't mind you hosting
+          onJoin={(lobby) =>
+            goTo('lobby', {
+              name: lobby.name,
+              settings: lobby.settings,
+              here: lobby.here,
+              host: null,
+            })
+          }
+          onHelp={() => setHelp(true)}
+        />
+      )}
 
-          {players.map((player, seat) => {
-            const point = seatPoint(seat);
-            const number = numberOf(player.id);
-            const shown = draw?.shown[player.id];
-            return (
-              <section
-                key={player.id}
-                className="er-seat"
-                style={{ left: pct(point.x), top: pct(point.y) }}
-                // Cats across the top have their name above them, clear of their gift
-                data-top={point.y < 40 ? '' : undefined}
-                // The tile goes in the top corner away from the middle
-                data-right={point.x > 52 ? '' : undefined}
-                data-turn={waitingOn(player.id) ? '' : undefined}
-                aria-label={
-                  (/\d/.test(number) ? `${player.name}, number ${number}` : player.name) +
-                  (trading && state.doneTrading.includes(player.id)
-                    ? ', done trading'
-                    : trading && state.open.includes(player.id)
-                      ? ', open to trade'
-                      : '')
-                }
-              >
-                <Cat look={player.look} className="er-sprite" />
-                {/* A tile on the cat's outer top corner: its number, and once trading
-                    starts, whether it's open to trade or done instead. Gone at the end */}
-                {state.phase === 'done' && playing ? null : trading ? (
-                  state.doneTrading.includes(player.id) ? (
-                    <span
-                      className="er-tile er-open"
-                      data-done=""
-                      title="Done trading"
-                      aria-hidden="true"
-                    >
-                      {THUMBS_GLYPH}
-                    </span>
-                  ) : (
-                    state.open.includes(player.id) && (
-                      <span className="er-tile er-open" title="Open to trade" aria-hidden="true">
-                        {DEAL_GLYPH}
-                      </span>
-                    )
-                  )
-                ) : (
-                  <span className="er-tile er-number" aria-hidden="true">
-                    {number}
-                  </span>
-                )}
-                {/* The name, on the outside of the cat */}
-                <p className="er-name" data-you={player.id === YOU ? '' : undefined}>
-                  {player.name}
-                </p>
-                {stage === 'drawing' && shown && (
-                  <span
-                    key={`${roundKey}-${shown}`}
-                    className="er-throw"
-                    title={THROW_ART[shown].label}
-                  >
-                    {THROW_ART[shown].glyph}
-                  </span>
-                )}
-                {reactions
-                  .filter((r) => r.player === player.id)
-                  .map((r) => (
-                    <span
-                      key={r.key}
-                      className="er-emote"
-                      style={{ '--er-drift': `${r.drift}%` } as CSSProperties}
-                      aria-hidden="true"
-                    >
-                      {r.emote === 'nudge' ? nudgeGlyph(seat) : glyphOf(r.emote)}
-                    </span>
-                  ))}
-              </section>
-            );
-          })}
+      {stage === 'lobby' && (
+        <LobbyScreen
+          name={room.name}
+          settings={room.settings}
+          players={players}
+          here={room.here}
+          host={room.host}
+          onSettings={(settings) => setRoom({ ...room, settings })}
+          onHost={(host) => setRoom({ ...room, host })}
+          onLeave={goHome}
+          onNext={() => setGame((g) => ({ ...g, stage: 'setup' }))}
+        />
+      )}
 
-          {stage === 'drawing' && draw && (
-            <CardFan
-              draw={draw}
-              players={players}
-              countdown={drawLeft}
-              onPick={(card) => drawAct({ kind: 'pick', player: YOU, card, at: Date.now() })}
-            />
-          )}
-
-          {/* The gifts come out once the order is drawn */}
-          {playing &&
-            state.gifts.map((gift) => (
-              <GiftButton
-                key={gift.id}
-                gift={gift}
-                players={players}
-                point={gift.id === revealGift ? { x: 50, y: REVEAL_Y } : giftPoint(state, gift)}
-                action={actionFor(gift)}
-                onAct={act}
-                offer={offerFor(gift)}
-                finalSwap={state.phase === 'final'}
-                moving={lastMoved.includes(gift.id)}
-                nudges={nudges[gift.id] ?? 0}
-                won={state.phase === 'done'}
-                named={trading}
-                reveal={
-                  gift.id === revealGift
-                    ? {
-                        unwrapped: step >= 1,
-                        onUnwrap:
-                          revealer === YOU && step === 0
-                            ? () => unwrap(revealIndex!, 1)
-                            : undefined,
-                      }
-                    : undefined
-                }
-              />
-            ))}
-
-          {/* At the end, what you went home with, big in the middle of the circle */}
-          {playing && state.phase === 'done' && yourGift && (
-            <div className="er-prize">
-              <GiftItemSprite sprite={yourGift.item.sprite} className="er-sprite" />
-              <p className="er-prize-name">
-                <GiftName item={yourGift.item} />!
-              </p>
-            </div>
-          )}
-        </div>
-
-        {stage === 'lobby' && (
-          <div className="er-picker">
-            <CatEditor profile={profile} onChange={updateProfile} />
-            <GiftEditor draft={draft} onChange={updateDraft} />
-            <p className="er-picker-hint" aria-live="polite">
-              {lobbyHint(draft)}
-            </p>
-          </div>
-        )}
-
-        {/* What you need to do, at the top. It stays in place while it fades out once
-            you've done it */}
-        <p className="er-prompt" data-shown={prompt ? '' : undefined} aria-live="polite">
-          {(prompt ?? lastPrompt)?.offer && (
-            <OfferLine
-              state={state}
-              players={players}
-              offer={(prompt ?? lastPrompt)!.offer!}
-              onTrade={answerOffer}
-            />
-          )}
-          {(prompt ?? lastPrompt)?.text}
-        </p>
-
-        {/* What's happening, newest first, in the bottom right. Older lines slide down
-            under the bar; hovering (or focusing) lets you scroll back through them */}
-        {stage !== 'lobby' && (
-          <div className="er-feed" role="region" aria-label="What's happening" tabIndex={0}>
-            {status && (
-              <p className="er-feed-now" aria-live="polite">
-                {status}
-              </p>
-            )}
-            {yourThrow && (
-              <p>
-                You threw {THROW_ART[yourThrow].label.toLowerCase()} {THROW_ART[yourThrow].glyph}
-              </p>
-            )}
-            {playing && (
-              <>
-                {state.log.map((event, i) => <p key={i}>{logText(state, event)}</p>).reverse()}
-                <p>{logText(state, undefined)}</p>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Just the emotes and the buttons, kept on one line unless they need to wrap */}
-      <footer className="er-bar">
-        {stage !== 'lobby' && (
-          <div className="er-emotes" role="group" aria-label="Emotes">
-            {EMOTES.map((e) => (
-              <button
-                key={e.id}
-                type="button"
-                className="er-emote-button"
-                aria-label={e.label}
-                data-tip={e.label}
-                onClick={() => react(YOU, e.id)}
-              >
-                {e.glyph}
-              </button>
-            ))}
-            {playing && (
-              <button
-                type="button"
-                className="er-emote-button"
-                aria-label="Nudge your gift"
-                data-tip="Nudge your gift"
-                disabled={!canNudge}
-                onClick={() => yourGift && nudge(YOU, yourGift.id)}
-              >
-                {NUDGE_GLYPH}
-              </button>
-            )}
-          </div>
-        )}
-
-        <div className="er-actions">
-          {draw &&
-            mustThrow(draw, YOU) &&
-            THROWS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                className="er-button er-button-quiet"
-                onClick={() => drawAct({ kind: 'throw', player: YOU, throw: t, at: Date.now() })}
-              >
-                <span aria-hidden="true">{THROW_ART[t].glyph}</span> {THROW_ART[t].label}
-              </button>
-            ))}
-          {stage === 'lobby' && (
-            <button type="button" className="er-button" onClick={start} disabled={!bring}>
-              Start
-            </button>
-          )}
-          {yourTurn && state.phase === 'final' && (
-            <button type="button" className="er-button" onClick={() => act({ kind: 'keep' })}>
-              Keep Mine
-            </button>
-          )}
-          {trading && state.doneTrading.includes(YOU) && (
-            <button
-              type="button"
-              className="er-button er-button-quiet"
-              onClick={() => trade({ kind: 'rejoin', player: YOU })}
+      {stage !== 'home' && stage !== 'lobby' && (
+        <>
+          <div
+            className="er-stage-wrap"
+            data-game={stage !== 'setup' ? '' : undefined}
+            // Trading's instructions run longer, so they get more room above the circle.
+            // It keeps that room at the end, so the circle doesn't jump as the text fades
+            data-trading={trading || (over && state.settings.trading) ? '' : undefined}
+          >
+            <div
+              className="er-stage"
+              data-trading={trading ? '' : undefined}
+              data-revealing={revealing ? '' : undefined}
+              // Big tables draw their pixel art smaller, so it all still fits
+              style={
+                {
+                  '--er-px-ratio': pixelRatio(seats),
+                  '--er-trade-scale': tradeScale(seats),
+                  '--er-seats': seats,
+                } as CSSProperties
+              }
+              // Tapping anywhere off the gifts puts away what a tapped gift said
+              onClick={(e) => {
+                if (!(e.target as Element).closest('.er-gift')) setPeek(null);
+              }}
             >
-              Rejoin Trading
-            </button>
-          )}
-          {trading && !state.doneTrading.includes(YOU) && (
-            <>
-              {/* The button says what pressing it does, and holds the room of its longer
+              <div className="er-rug" aria-hidden="true" />
+
+              {players.map((player, seat) => {
+                const point = seatPoint(seat, seats);
+                const number = numberOf(player.id);
+                const shown = draw?.shown[player.id];
+                const settled = !!draw && !duelOf(draw, player.id);
+                return (
+                  <section
+                    key={player.id}
+                    className="er-seat"
+                    style={{ left: pct(point.x), top: pct(point.y) }}
+                    // Cats across the top have their name above them, clear of their gift
+                    data-top={point.y < 40 ? '' : undefined}
+                    // The tile goes in the top corner away from the middle
+                    data-right={point.x > 52 ? '' : undefined}
+                    data-turn={waitingOn(player.id) ? '' : undefined}
+                    // A cat who left fades, its seat empty
+                    data-left={state.left.includes(player.id) ? '' : undefined}
+                    aria-label={
+                      (/\d/.test(number) ? `${player.name}, number ${number}` : player.name) +
+                      (state.left.includes(player.id) ? ', left the game' : '') +
+                      (waitingReady && game.ready.includes(player.id) ? ', ready' : '') +
+                      (trading && state.doneTrading.includes(player.id)
+                        ? ', done trading'
+                        : trading && state.open.includes(player.id)
+                          ? ', open to trade'
+                          : '')
+                    }
+                  >
+                    <Cat look={player.look} className="er-sprite" />
+                    {/* A tile on the cat's outer top corner: its number, and once trading
+                    starts, whether it's open to trade or done instead. Gone at the end */}
+                    {waitingReady ? (
+                      // After Start, a thumbs up once the cat is ready
+                      game.ready.includes(player.id) && (
+                        <span
+                          className="er-tile er-open"
+                          data-done=""
+                          title="Ready"
+                          aria-hidden="true"
+                        >
+                          {THUMBS_GLYPH}
+                        </span>
+                      )
+                    ) : state.phase === 'done' && playing ? null : trading ? (
+                      state.doneTrading.includes(player.id) ? (
+                        <span
+                          className="er-tile er-open"
+                          data-done=""
+                          title="Done trading"
+                          aria-hidden="true"
+                        >
+                          {THUMBS_GLYPH}
+                        </span>
+                      ) : (
+                        state.open.includes(player.id) && (
+                          <span
+                            className="er-tile er-open"
+                            title="Open to trade"
+                            aria-hidden="true"
+                          >
+                            {DEAL_GLYPH}
+                          </span>
+                        )
+                      )
+                    ) : (
+                      <span className="er-tile er-number" aria-hidden="true">
+                        {number}
+                      </span>
+                    )}
+                    {/* The name, on the outside of the cat */}
+                    <p className="er-name" data-you={player.id === YOU ? '' : undefined}>
+                      {player.name}
+                    </p>
+                    {stage === 'drawing' && shown && (
+                      <span
+                        // Once the cat is out of rock paper scissors (it won the card, or
+                        // lost and went back to grabbing), its throw fades away, kept as one
+                        // element so later rounds elsewhere don't bring it back
+                        key={settled ? `settled-${shown}` : `${roundKey}-${shown}`}
+                        className="er-throw"
+                        data-settled={settled ? '' : undefined}
+                        title={THROW_ART[shown].label}
+                      >
+                        {THROW_ART[shown].glyph}
+                      </span>
+                    )}
+                    {reactions
+                      .filter((r) => r.player === player.id)
+                      .map((r) => (
+                        <span
+                          key={r.key}
+                          className="er-emote"
+                          style={{ '--er-drift': `${r.drift}%` } as CSSProperties}
+                          aria-hidden="true"
+                        >
+                          {r.emote === 'nudge' ? nudgeGlyph(seat, seats) : glyphOf(r.emote)}
+                        </span>
+                      ))}
+                  </section>
+                );
+              })}
+
+              {stage === 'drawing' && draw && (
+                <CardFan
+                  draw={draw}
+                  players={players}
+                  countdown={drawLeft}
+                  onPick={(card) => drawAct({ kind: 'pick', player: YOU, card, at: Date.now() })}
+                />
+              )}
+
+              {/* After Start, each cat's gift pops into its spot in the middle once the cat
+              is ready, and goes again if it isn't any more. They make way for the cards,
+              and come back as the game starts */}
+              {stage === 'drawing' &&
+                state.gifts.map((gift) => (
+                  <span
+                    key={gift.id}
+                    className="er-gift er-arriving"
+                    style={{
+                      left: pct(giftPoint(state, gift, false).x),
+                      top: pct(giftPoint(state, gift, false).y),
+                    }}
+                    data-in={!draw && game.ready.includes(gift.broughtBy) ? '' : undefined}
+                    aria-hidden="true"
+                  >
+                    <span className="er-gift-art">
+                      <WrappedGift
+                        wrap={gift.wrap}
+                        ribbon={gift.ribbon}
+                        shape={gift.shape}
+                        className="er-sprite"
+                      />
+                    </span>
+                  </span>
+                ))}
+
+              {/* The gifts come out once the order is drawn */}
+              {playing &&
+                state.gifts.map((gift) => (
+                  <GiftButton
+                    key={gift.id}
+                    gift={gift}
+                    players={players}
+                    point={
+                      gift.id === revealGift
+                        ? { x: 50, y: REVEAL_Y }
+                        : giftPoint(state, gift, trading)
+                    }
+                    action={actionFor(gift)}
+                    onAct={act}
+                    offer={offerFor(gift)}
+                    finalSwap={state.phase === 'final'}
+                    moving={lastMoved.includes(gift.id)}
+                    nudges={nudges[gift.id] ?? 0}
+                    won={state.phase === 'done'}
+                    named={trading && namesUnder(seats)}
+                    touch={touch}
+                    peeked={peeked === gift.id}
+                    onPeek={() => setPeek(peeked === gift.id ? null : { gift: gift.id, moves })}
+                    onLocked={lockedFor(gift) ? showLocked : undefined}
+                    reveal={
+                      gift.id === revealGift
+                        ? {
+                            unwrapped: step >= 1,
+                            onUnwrap:
+                              revealer === YOU && step === 0
+                                ? () => unwrap(revealIndex!, 1)
+                                : undefined,
+                          }
+                        : undefined
+                    }
+                  />
+                ))}
+
+              {/* Like Trading Time!, a banner pops up when it's your turn (a new one each turn)
+              and when you have to throw (a new one each round of throws) */}
+              {yourTurn &&
+                !revealing &&
+                !landing &&
+                (state.phase === 'main' || state.phase === 'final') && (
+                  <p key={`turn:${state.log.length}`} className="er-banner" aria-hidden="true">
+                    Your Turn!
+                  </p>
+                )}
+              {stage === 'drawing' && draw && mustThrow(draw, YOU) && (
+                <p key={`throw:${roundKey}`} className="er-banner" aria-hidden="true">
+                  Rock Paper Scissors!
+                </p>
+              )}
+
+              {/* As trading starts, a banner pops up in the middle (now clear of the pile) and
+              fades while the gifts glide out to their trading spots */}
+              {trading && state.phase === 'trade' && (
+                <p className="er-banner" aria-hidden="true">
+                  Trading Time!
+                </p>
+              )}
+
+              {/* At the end, what you went home with, big in the middle of the circle */}
+              {playing && state.phase === 'done' && yourGift && (
+                <div className="er-prize">
+                  <GiftItemSprite sprite={yourGift.item.sprite} className="er-sprite" />
+                  <p className="er-prize-name">
+                    <GiftName item={yourGift.item} />!
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {stage === 'setup' && (
+              <div className="er-picker">
+                <CatEditor profile={profile} onChange={updateProfile} />
+                <GiftEditor
+                  draft={draft}
+                  theme={room.settings.theme}
+                  onChange={updateDraft}
+                  onMoreIcons={() => setIconPicker(true)}
+                />
+                {/* Start sits with the setup it starts from. A gift is always picked, so it
+                only waits on a link that isn't a web address */}
+                <div className="er-picker-foot">
+                  <p className="er-picker-hint" aria-live="polite">
+                    {lobbyHint(draft, room.settings)}
+                  </p>
+                  {/* Like the lobby's Leave and Next */}
+                  <div className="er-lobby-actions">
+                    <button
+                      type="button"
+                      className="er-button er-button-quiet"
+                      onClick={() => setGame((g) => ({ ...g, stage: 'lobby' }))}
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      className="er-button er-grow"
+                      onClick={start}
+                      disabled={!bring}
+                    >
+                      Start
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* What you need to do, at the top. It stays in place while it fades out once
+            you've done it */}
+            <p className="er-prompt" data-shown={prompt ? '' : undefined} aria-live="polite">
+              {(prompt ?? lastPrompt)?.offer ? (
+                // An offer's buttons share their row with the trading countdown, if any
+                <OfferLine
+                  state={state}
+                  players={players}
+                  offer={(prompt ?? lastPrompt)!.offer!}
+                  onTrade={answerOffer}
+                >
+                  {(prompt ?? lastPrompt)!.text}
+                </OfferLine>
+              ) : (
+                (prompt ?? lastPrompt)?.text
+              )}
+              {/* Tapping a frozen gift on your turn says why it can't be taken */}
+              {notice !== null && prompt && (
+                <>
+                  <br />
+                  <span key={notice} className="er-notice">
+                    This gift has reached max steals and is locked.
+                  </span>
+                </>
+              )}
+            </p>
+
+            {/* The ☰ menu in the corner, once the game is on */}
+            {stage !== 'setup' && (
+              <button
+                type="button"
+                className="er-menu-button"
+                aria-label="Menu"
+                aria-haspopup="dialog"
+                aria-expanded={menu !== null}
+                onClick={() => setMenu('main')}
+              >
+                {/* Three bars drawn in CSS: the ☰ character sits off center in Fredoka */}
+                <span className="er-menu-bars" aria-hidden="true" />
+              </button>
+            )}
+
+            {/* What's happening, newest first, in the bottom right. Older lines slide down
+            under the bar; hovering (or focusing) lets you scroll back through them, and
+            tapping opens it up big */}
+            {stage !== 'setup' && (logOpen || !prefs.muteFeed) && (
+              <div
+                className="er-feed"
+                data-big={logOpen ? '' : undefined}
+                role="region"
+                aria-label={logOpen ? 'History' : 'What’s happening'}
+                tabIndex={0}
+                // Tapping the feed opens it up big, to read further back
+                onClick={(e) => {
+                  if (!logOpen && !(e.target as Element).closest('a')) setLogOpen(true);
+                }}
+                onKeyDown={(e) => {
+                  if (!logOpen && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    setLogOpen(true);
+                  }
+                  if (logOpen && e.key === 'Escape') setLogOpen(false);
+                }}
+              >
+                {logOpen && (
+                  <div className="er-log-head">
+                    <h2 className="er-log-title">History</h2>
+                    {/* A countdown that's running still shows, so it can't sneak up on you */}
+                    {clockLeft !== null && (
+                      <span className="er-log-clock">
+                        <Seconds left={clockLeft} />
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className="er-small-button er-small-button-quiet"
+                      onClick={() => setLogOpen(false)}
+                    >
+                      Minimize
+                    </button>
+                  </div>
+                )}
+                {status && (
+                  <p className="er-feed-now" aria-live="polite">
+                    {status}
+                  </p>
+                )}
+                {yourThrow && (
+                  <p>
+                    You threw {THROW_ART[yourThrow].label.toLowerCase()}{' '}
+                    {THROW_ART[yourThrow].glyph}
+                  </p>
+                )}
+                {playing && (
+                  <>
+                    {state.log.map((event, i) => <p key={i}>{logText(state, event)}</p>).reverse()}
+                    <p>{logText(state, undefined)}</p>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Just the emotes and the buttons, once the game is on (Start is in the setup) */}
+          {stage !== 'setup' && (
+            <footer className="er-bar">
+              <div className="er-emotes" role="group" aria-label="Emotes">
+                {EMOTES.map((e) => (
+                  <button
+                    key={e.id}
+                    type="button"
+                    className="er-emote-button"
+                    aria-label={e.label}
+                    data-tip={e.label}
+                    onClick={() => react(YOU, e.id)}
+                  >
+                    {e.glyph}
+                  </button>
+                ))}
+                {playing && (
+                  <button
+                    type="button"
+                    className="er-emote-button"
+                    aria-label="Nudge your gift"
+                    data-tip="Nudge your gift"
+                    disabled={!canNudge}
+                    onClick={() => yourGift && nudge(YOU, yourGift.id)}
+                  >
+                    {NUDGE_GLYPH}
+                  </button>
+                )}
+              </div>
+
+              <div className="er-actions">
+                {draw &&
+                  mustThrow(draw, YOU) &&
+                  THROWS.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      // They glow, so it's clear they're what to press
+                      className="er-button er-button-quiet er-throw-button"
+                      onClick={() =>
+                        drawAct({ kind: 'throw', player: YOU, throw: t, at: Date.now() })
+                      }
+                    >
+                      <span aria-hidden="true">{THROW_ART[t].glyph}</span> {THROW_ART[t].label}
+                    </button>
+                  ))}
+                {yourTurn && state.phase === 'final' && (
+                  <button type="button" className="er-button" onClick={() => act({ kind: 'keep' })}>
+                    Keep Mine
+                  </button>
+                )}
+                {trading && state.doneTrading.includes(YOU) && (
+                  <button
+                    type="button"
+                    className="er-button er-button-quiet"
+                    onClick={() => trade({ kind: 'rejoin', player: YOU })}
+                  >
+                    Rejoin Trading
+                  </button>
+                )}
+                {trading && !state.doneTrading.includes(YOU) && (
+                  <>
+                    {/* The button says what pressing it does, and holds the room of its longer
                   label either way, so the bar doesn't shift when it changes */}
-              <button
-                type="button"
-                className="er-button er-button-quiet er-two-labels"
-                onClick={() =>
-                  trade({ kind: 'setOpen', player: YOU, open: !state.open.includes(YOU) })
-                }
-              >
-                <span className="er-label" data-shown={state.open.includes(YOU) ? undefined : ''}>
-                  Open to Trade
-                </span>
-                <span className="er-label" data-shown={state.open.includes(YOU) ? '' : undefined}>
-                  Stop Taking Offers
-                </span>
-              </button>
-              <button
-                type="button"
-                className="er-button"
-                onClick={() => trade({ kind: 'done', player: YOU })}
-              >
-                Done Trading
-              </button>
-            </>
+                    <button
+                      type="button"
+                      className="er-button er-button-quiet er-two-labels"
+                      onClick={() =>
+                        trade({ kind: 'setOpen', player: YOU, open: !state.open.includes(YOU) })
+                      }
+                    >
+                      <span
+                        className="er-label"
+                        data-shown={state.open.includes(YOU) ? undefined : ''}
+                      >
+                        Open to Trade
+                      </span>
+                      <span
+                        className="er-label"
+                        data-shown={state.open.includes(YOU) ? '' : undefined}
+                      >
+                        Stop Taking Offers
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="er-button"
+                      onClick={() => trade({ kind: 'done', player: YOU })}
+                    >
+                      Done Trading
+                    </button>
+                  </>
+                )}
+              </div>
+            </footer>
           )}
-          {playing && state.phase === 'done' && (
+        </>
+      )}
+
+      {help && <HowToPlay onClose={() => setHelp(false)} />}
+
+      {/* Every icon, to search through, from the plus at the end of the icon rows. Out
+      here, since the setup panel would hold it inside itself */}
+      {iconPicker && stage === 'setup' && (
+        <IconPicker
+          icons={iconsFor(room.settings.theme)}
+          value={draft.icon}
+          onPick={(icon) => {
+            updateDraft({ ...draft, icon });
+            setIconPicker(false);
+          }}
+          onClose={() => setIconPicker(false)}
+        />
+      )}
+
+      {/* At the end: what you went home with, and where to go next */}
+      {/* Out of the way while the history is open; it comes straight back after */}
+      {over && yourGift && !logOpen && (
+        <div
+          className="er-menu-backdrop er-end"
+          data-back={endBack ? '' : undefined}
+          // It takes focus once it has come up, for keyboards
+          onAnimationEnd={(e) => {
+            if (e.target === e.currentTarget)
+              endRef.current?.querySelector<HTMLElement>('button')?.focus();
+          }}
+        >
+          <div
+            ref={endRef}
+            className="er-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="er-end-title"
+          >
+            <span className="er-end-prize">
+              <GiftItemSprite sprite={yourGift.item.sprite} className="er-sprite" />
+            </span>
+            <h2 id="er-end-title" className="er-menu-title">
+              Game Over!
+            </h2>
+            <p className="er-end-text">
+              You went home with the <GiftName item={yourGift.item} />!
+            </p>
+            {/* Whoever brought it gave a link: where to buy one of your own */}
+            {yourGift.item.link && (
+              <a
+                className="er-button er-button-quiet er-end-buy"
+                href={yourGift.item.link}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+              >
+                Buy This Gift
+              </a>
+            )}
             <button type="button" className="er-button" onClick={playAgain}>
               Play Again
             </button>
-          )}
+            <button
+              type="button"
+              className="er-button er-button-quiet"
+              onClick={() => {
+                setEndBack(true);
+                setLogOpen(true);
+              }}
+            >
+              History Log
+            </button>
+            <button type="button" className="er-button er-button-quiet" onClick={goHome}>
+              Back to Home
+            </button>
+          </div>
         </div>
-      </footer>
+      )}
+
+      {menu !== null && (
+        <div
+          className="er-menu-backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMenu(null);
+          }}
+        >
+          <div
+            ref={menuRef}
+            className="er-menu"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="er-menu-title"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setMenu(menu === 'main' ? null : 'main');
+            }}
+          >
+            {menu === 'main' && (
+              <>
+                <h2 id="er-menu-title" className="er-menu-title">
+                  Menu
+                </h2>
+                <button type="button" className="er-button" onClick={() => setMenu(null)}>
+                  Resume
+                </button>
+                <button
+                  type="button"
+                  className="er-button er-button-quiet"
+                  onClick={() => {
+                    setMenu(null);
+                    setLogOpen(true);
+                  }}
+                >
+                  History Log
+                </button>
+                <button
+                  type="button"
+                  className="er-button er-button-quiet"
+                  onClick={() => setMenu('settings')}
+                >
+                  Settings
+                </button>
+                <button
+                  type="button"
+                  className="er-button er-button-quiet"
+                  onClick={() => setMenu('exit')}
+                >
+                  Exit
+                </button>
+              </>
+            )}
+            {menu === 'settings' && (
+              <>
+                <h2 id="er-menu-title" className="er-menu-title">
+                  Settings
+                </h2>
+                <label className="er-toggle">
+                  <input
+                    className="er-toggle-input"
+                    type="checkbox"
+                    role="switch"
+                    checked={prefs.muteFeed}
+                    onChange={(e) => updatePrefs({ ...prefs, muteFeed: e.target.checked })}
+                  />
+                  <span className="er-toggle-track" aria-hidden="true" />
+                  Mute History Feed
+                </label>
+                <p className="er-menu-note">
+                  Hides the feed in the corner. The History Log still has everything.
+                </p>
+                <button
+                  type="button"
+                  className="er-button er-button-quiet"
+                  onClick={() => setMenu('main')}
+                >
+                  Back
+                </button>
+              </>
+            )}
+            {menu === 'exit' && (
+              <>
+                <h2 id="er-menu-title" className="er-menu-title">
+                  Leave the Game?
+                </h2>
+                <p className="er-menu-note">The others will carry on without you.</p>
+                <button type="button" className="er-button" onClick={() => setMenu('main')}>
+                  Stay
+                </button>
+                <button type="button" className="er-button er-button-quiet" onClick={goHome}>
+                  Leave
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -1124,7 +1837,11 @@ function CardFan({
 }) {
   // Whether a card can be grabbed also depends on the time; the draw checks that on the grab
   const free = canGrab(draw, YOU) && !countdown;
-  const middle = (draw.numbers.length - 1) / 2;
+  const count = draw.numbers.length;
+  const middle = (count - 1) / 2;
+  // However many cards, the fan spreads no wider than `FAN_WIDTH`, and its end cards
+  // tilt and dip the same
+  const spacing = Math.min(FAN_SPACING, FAN_WIDTH / (count - 1));
   return (
     <div className="er-fan" role="group" aria-label="Cards for the turn order">
       {draw.numbers.map((number, card) => {
@@ -1137,13 +1854,13 @@ function CardFan({
         const grabbed = !!draw.grabs[card];
         const mine = grabOf(draw, YOU) === card || owner === YOU;
         // A card that's someone's goes in front of their cat, straightened up
-        const seat = owner === null ? null : seatAngle(owner);
+        const seat = owner === null ? null : seatAngle(owner, count);
         const place =
           seat === null
             ? {
-                x: 50 + offset * FAN_SPACING,
-                y: FAN_Y + offset * offset * FAN_DIP,
-                tilt: offset * FAN_TILT,
+                x: 50 + offset * spacing,
+                y: FAN_Y + (offset / middle) ** 2 * FAN_END_DIP,
+                tilt: (offset / middle) * FAN_END_TILT,
               }
             : {
                 x: 50 + Math.cos(seat) * CARD_RADIUS,
@@ -1191,12 +1908,12 @@ function CardFan({
           </button>
         );
       })}
-      {/* 3, 2, 1 over the cards, then Go, which fades */}
+      {/* 3, 2, 1 above the cards, then Go, which fades */}
       {countdown !== null && (
         <span
           key={countdown}
           className="er-draw-count"
-          style={{ top: pct(FAN_Y) }}
+          style={{ top: pct(DRAW_COUNT_Y) }}
           data-go={countdown === 0 ? '' : undefined}
           aria-hidden="true"
         >
@@ -1221,6 +1938,10 @@ function GiftButton({
   nudges,
   won,
   named,
+  touch,
+  peeked,
+  onPeek,
+  onLocked,
   reveal,
 }: {
   gift: Gift;
@@ -1237,12 +1958,49 @@ function GiftButton({
   won: boolean;
   /** While trading: gifts draw bigger, with their names under them. */
   named: boolean;
+  /** On touch screens a first tap shows what the gift is (`peeked`), and a second picks it. */
+  touch: boolean;
+  peeked: boolean;
+  onPeek: () => void;
+  /** On your turn, a frozen gift someone holds: tapping it says why it can't be taken. */
+  onLocked: (() => void) | undefined;
   /** This gift was just picked and is shown big in the middle, wrapped until it's
       tapped (or opens itself). */
   reveal: { unwrapped: boolean; onUnwrap: (() => void) | undefined } | undefined;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const { item } = gift;
+
+  // When the gift moves (to a cat, to the middle for its reveal, or out to its trading
+  // spot), it jumps to its new place and then glides there from the old one along a
+  // gentle arc. Moving it with `translate` rather than sliding `left` and `top` keeps the
+  // trip smooth on phones, since the page doesn't lay out again on every frame
+  const lastPoint = useRef(point);
+  useLayoutEffect(() => {
+    const from = lastPoint.current;
+    lastPoint.current = point;
+    const el = ref.current;
+    if (!el || (from.x === point.x && from.y === point.y)) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const stage = (el.offsetParent as HTMLElement | null)?.clientWidth ?? 0;
+    const dx = ((from.x - point.x) / 100) * stage;
+    const dy = ((from.y - point.y) / 100) * stage;
+    const lift = Math.min(Math.hypot(dx, dy) * TRAVEL_LIFT, stage * TRAVEL_LIFT_MAX);
+    const frames = Array.from({ length: TRAVEL_STEPS + 1 }, (_, i) => {
+      const t = i / TRAVEL_STEPS;
+      const x = dx * (1 - t);
+      const y = dy * (1 - t) - lift * 4 * t * (1 - t);
+      return { translate: `${x.toFixed(1)}px ${y.toFixed(1)}px` };
+    });
+    el.animate(frames, {
+      duration: TRAVEL_MS,
+      easing: 'cubic-bezier(0.45, 0, 0.25, 1)',
+      // Added to a nudge that might be playing, rather than replacing it
+      composite: 'add',
+    });
+    // Only when the gift's place changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [point.x, point.y]);
   // A gift being revealed shows wrapped until it's unwrapped
   const open = gift.opened && (!reveal || reveal.unwrapped);
   const frozen = isFrozen(gift);
@@ -1250,13 +2008,14 @@ function GiftButton({
   const owner = holder?.id === YOU ? 'Your' : `${holder?.name}'s`;
   // Who brought it, shown on hover along with what it is once it's open
   const from = gift.broughtBy === YOU ? 'you' : players[gift.broughtBy].name;
-  // (while trading the name is already under the gift, so only who brought it)
-  const tip = open && !named ? `${item.name}, from ${from}` : `From ${from}`;
+  // (while trading the name is already under the gift, so only who brought it, except
+  // on touch screens, where names only show on a tap)
+  const tip = open && (!named || touch) ? `${item.name}, from ${from}` : `From ${from}`;
   const yours = !gift.opened && gift.broughtBy === YOU;
 
   // A nudge scoots the gift toward the middle of the circle and back. It animates
-  // `translate`, apart from the `transform` that centers the gift and the `left` and
-  // `top` it travels on, so it can't knock either off
+  // `translate`, apart from the `transform` that centers the gift, and adds to a trip
+  // that might be playing, so it can't knock either off
   useEffect(() => {
     if (nudges === 0 || !ref.current) return;
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1272,7 +2031,7 @@ function GiftButton({
             { translate: away, rotate: `${dx < 0 ? -10 : 10}deg`, offset: 0.35 },
             { translate: '0 0', rotate: '0deg' },
           ],
-      { duration: NUDGE_MS, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' }
+      { duration: NUDGE_MS, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', composite: 'add' }
     );
     // Only when nudged, not when the gift moves
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1283,6 +2042,8 @@ function GiftButton({
   else if (reveal && !open) label = 'A wrapped gift, being unwrapped';
   else if (offer) label = offer.label;
   else if (!gift.opened) label = yours ? 'Your wrapped gift' : 'Open this wrapped gift';
+  else if (!holder)
+    label = action ? `Take the ${item.name} from the middle` : `The ${item.name} in the middle`;
   else if (action)
     label = `${finalSwap ? 'Swap for' : 'Steal'} ${owner} ${item.name} (stolen ${gift.steals} of ${MAX_STEALS} times)`;
   else label = `${owner} ${item.name}${frozen ? ', frozen' : ''}`;
@@ -1293,23 +2054,37 @@ function GiftButton({
       type="button"
       className="er-gift"
       style={{ left: pct(point.x), top: pct(point.y) }}
-      disabled={!action && !offer && !reveal?.onUnwrap}
+      // On touch screens every gift can be tapped, to see what it is
+      disabled={!touch && !action && !offer && !reveal?.onUnwrap && !onLocked}
+      aria-disabled={!action && !offer && !reveal?.onUnwrap ? true : undefined}
       data-can={action || offer || reveal?.onUnwrap ? '' : undefined}
+      data-peek={peeked ? '' : undefined}
       data-reveal={reveal ? '' : undefined}
       data-offer={offer ? '' : undefined}
       data-held={open ? '' : undefined}
       data-frozen={frozen ? '' : undefined}
       data-moving={moving ? '' : undefined}
       data-won={won ? '' : undefined}
-      onClick={() =>
-        reveal?.onUnwrap ? reveal.onUnwrap() : offer ? offer.onOffer() : action && onAct(action)
-      }
+      onClick={() => {
+        // Unwrapping is one tap; anything else on a touch screen says what it is first
+        if (reveal?.onUnwrap) return reveal.onUnwrap();
+        if (onLocked) {
+          onLocked();
+          if (touch && !peeked) onPeek();
+          return;
+        }
+        if (touch && (!peeked || (!offer && !action))) return onPeek();
+        if (offer) offer.onOffer();
+        else if (action) onAct(action);
+      }}
       aria-label={`${label}, from ${from}`}
-      data-tip={tip}
+      // Opened in the middle, its name is already under it
+      data-tip={reveal && open ? undefined : tip}
     >
       <span className="er-gift-art">
         <WrappedGift
           wrap={gift.wrap}
+          ribbon={gift.ribbon}
           shape={gift.shape}
           className={`er-sprite ${open ? 'er-unwrap-out' : ''}`}
         />
@@ -1325,12 +2100,14 @@ function GiftButton({
       )}
       {yours && <span className="er-tag">Yours</span>}
       {named && open && <span className="er-gift-name">{item.name}</span>}
+      {/* Unwrapped in the middle: what it is, under it */}
+      {reveal && open && <span className="er-reveal-name">{item.name}</span>}
     </button>
   );
 }
 
-function name(id: number) {
-  return id === YOU ? 'You' : PLAYERS[id].name;
+function name(state: GameState, id: number) {
+  return id === YOU ? 'You' : state.players[id].name;
 }
 
 /** Seconds left on a countdown. From `URGENT_S` down they turn red and pulse, once a
@@ -1358,25 +2135,25 @@ function itemOf(state: GameState, giftId: number) {
 }
 
 function logText(state: GameState, event: GameEvent | undefined): ReactNode {
-  if (!event) return `${name(state.order[0])} drew #1 and goes first`;
+  if (!event) return `${name(state, state.order[0])} drew #1 and goes first`;
   switch (event.kind) {
     case 'open':
       return (
         <>
-          {name(event.player)} opened the <GiftName item={itemOf(state, event.gift)} />
+          {name(state, event.player)} opened the <GiftName item={itemOf(state, event.gift)} />
         </>
       );
     case 'steal':
       return (
         <>
-          {name(event.player)} stole the <GiftName item={itemOf(state, event.gift)} /> from{' '}
-          {name(event.from)}
+          {name(state, event.player)} stole the <GiftName item={itemOf(state, event.gift)} /> from{' '}
+          {name(state, event.from)}
         </>
       );
     case 'swap':
       return (
         <>
-          {name(event.player)} swapped for the <GiftName item={itemOf(state, event.gift)} />
+          {name(state, event.player)} swapped for the <GiftName item={itemOf(state, event.gift)} />
         </>
       );
     case 'trade': {
@@ -1384,7 +2161,8 @@ function logText(state: GameState, event: GameEvent | undefined): ReactNode {
       const [a, b] = event.with === YOU ? [event.with, event.player] : [event.player, event.with];
       return (
         <>
-          {name(a)} and {name(b)} traded the <GiftName item={itemOf(state, event.gift)} /> and the{' '}
+          {name(state, a)} and {name(state, b)} traded the{' '}
+          <GiftName item={itemOf(state, event.gift)} /> and the{' '}
           <GiftName item={itemOf(state, event.given)} />
         </>
       );
@@ -1392,21 +2170,42 @@ function logText(state: GameState, event: GameEvent | undefined): ReactNode {
     case 'offer':
       return (
         <>
-          {name(event.player)} offered {event.to === YOU ? 'you' : name(event.to)} the{' '}
+          {name(state, event.player)} offered {event.to === YOU ? 'you' : name(state, event.to)} the{' '}
           <GiftName item={itemOf(state, event.gives)} /> for the{' '}
           <GiftName item={itemOf(state, event.gets)} />
         </>
       );
     case 'decline':
-      return `${name(event.player)} turned down ${event.from === YOU ? 'your' : `${name(event.from)}’s`} offer`;
+      return `${name(state, event.player)} turned down ${event.from === YOU ? 'your' : `${name(state, event.from)}’s`} offer`;
     case 'rejoinTrading':
-      return `${name(event.player)} ${event.player === YOU ? 'are' : 'is'} back in the trading`;
+      return `${name(state, event.player)} ${event.player === YOU ? 'are' : 'is'} back in the trading`;
     case 'doneTrading':
-      return `${name(event.player)} ${event.player === YOU ? 'are' : 'is'} done trading`;
-    case 'keep':
+      return `${name(state, event.player)} ${event.player === YOU ? 'are' : 'is'} done trading`;
+    case 'keep': {
+      // (They may have left since, gift and all)
+      const kept = giftOf(state, event.player);
+      return kept ? (
+        <>
+          {name(state, event.player)} kept the <GiftName item={kept.item} />
+        </>
+      ) : (
+        `${name(state, event.player)} kept their gift`
+      );
+    }
+    case 'leave':
+      return `${name(state, event.player)} left the game`;
+    case 'take':
       return (
         <>
-          {name(event.player)} kept the <GiftName item={giftOf(state, event.player)!.item} />
+          {name(state, event.player)} took the <GiftName item={itemOf(state, event.gift)} /> from
+          the middle
+        </>
+      );
+    case 'swapMiddle':
+      return (
+        <>
+          {name(state, event.player)} swapped the <GiftName item={itemOf(state, event.given)} /> for
+          the <GiftName item={itemOf(state, event.gift)} /> in the middle
         </>
       );
   }
@@ -1430,14 +2229,12 @@ type Prompt = {
     at the top of the feed about what's going on. */
 type Guidance = { prompt: Prompt | null; status: ReactNode };
 
-/** What's missing before Start, or what you're bringing. */
-function lobbyHint(draft: GiftDraft): string {
+/** What you're bringing and what the game asks for, or why Start is waiting (only a
+    link that isn't a web address). */
+function lobbyHint(draft: GiftDraft, settings: RoomSettings): string {
   const bring = bringFrom(draft);
-  if (bring) return `You’re bringing the ${bring.item.name}. Press Start when you’re ready.`;
-  if (cleanLink(draft.link) === null)
-    return 'That link doesn’t look right. Check it and try again.';
-  if (!draft.name.trim()) return 'Seven cats, seven gifts. What are you bringing?';
-  return 'Pick an icon for your gift.';
+  if (!bring) return 'That link doesn’t look right. Fix it or clear it to start.';
+  return `You’re bringing the ${bring.item.name}. Theme: ${themeName(settings)}, worth ${budget(settings.price)}.`;
 }
 
 function drawGuidance(
@@ -1467,10 +2264,31 @@ function drawGuidance(
           Waiting for {listNames(rivals)} to throw…{clock}
         </>
       );
+    // A throw still showing from this duel means the last round didn't settle it (a new
+    // duel starts with none showing): say so plainly, or it looks like nothing happened
+    const last = draw.shown[YOU];
+    const allSame = !!last && duel.players.every((p) => draw.shown[p] === last);
     return {
       prompt: {
         key: `duel-${duel.card}-${draw.round}`,
-        text: (
+        text: last ? (
+          <>
+            <span className="er-tie">
+              {allSame
+                ? `It’s a tie! You ${duel.players.length === 2 ? 'both' : 'all'} threw ${THROW_ART[last].label.toLowerCase()}.`
+                : 'Still tied!'}
+            </span>{' '}
+            Throw again for card {draw.numbers[duel.card]}.
+            {throwLeft !== null && (
+              <>
+                <br />
+                <span className="er-turn-clock">
+                  Throw within <Seconds left={throwLeft} />
+                </span>
+              </>
+            )}
+          </>
+        ) : (
           <>
             {listNames(['You', ...rivals])} grabbed card {draw.numbers[duel.card]} at the same time.
             Rock, paper, scissors!
@@ -1513,9 +2331,12 @@ function guidance(
   /** Seconds left to throw at rock paper scissors, once that countdown shows. */
   throwLeft: number | null
 ): Guidance {
-  if (stage === 'lobby') return { prompt: null, status: null };
+  if (stage !== 'drawing' && stage !== 'playing') return { prompt: null, status: null };
   if (stage === 'drawing')
-    return draw ? drawGuidance(draw, players, throwLeft) : { prompt: null, status: null };
+    return draw
+      ? drawGuidance(draw, players, throwLeft)
+      : // Like Waiting for your turn…, at the top, since it's all that's happening
+        { prompt: { key: 'ready', text: 'Waiting for everyone to be ready…' }, status: null };
   const mine = giftOf(state, YOU);
   if (state.phase === 'trade') {
     const item = <GiftName item={mine!.item} />;
@@ -1539,7 +2360,12 @@ function guidance(
         prompt: {
           key: `offer-${offer.id}`,
           offer,
-          text: ending,
+          text:
+            tradeLeft === null ? null : (
+              <span className="er-turn-clock">
+                Trading ends in <Seconds left={tradeLeft} />
+              </span>
+            ),
         },
         status: null,
       };
@@ -1554,8 +2380,8 @@ function guidance(
           </>
         ) : open ? (
           <>
-            You&rsquo;re open to trade {DEAL_GLYPH} with the {item}. Tap a {DEAL_GLYPH} cat&rsquo;s
-            gift to offer a trade, or select Done Trading if you like your gift!
+            You&rsquo;re open to trade the {item}. Tap a {DEAL_GLYPH} cat&rsquo;s gift to offer a
+            trade, or select Done Trading!
             {ending}
           </>
         ) : (
@@ -1569,19 +2395,8 @@ function guidance(
       status: null,
     };
   }
-  if (state.phase === 'done') {
-    return {
-      prompt: {
-        key: `done-${mine!.id}`,
-        text: (
-          <>
-            Game over! You went home with the <GiftName item={mine!.item} />!
-          </>
-        ),
-      },
-      status: null,
-    };
-  }
+  // The end-of-game box says it all
+  if (state.phase === 'done') return { prompt: null, status: null };
   const turn = currentPlayer(state)!;
   // The countdown on a slow turn, under the instruction
   const clock = (who: string) =>
@@ -1594,7 +2409,7 @@ function guidance(
       </>
     );
   if (turn !== YOU) {
-    const name = PLAYERS[turn].name;
+    const name = players[turn].name;
     const status = state.phase === 'final' ? `${name} gets the final swap…` : `${name} is up…`;
     // Once you hold a gift, no turn is coming (unless it's stolen, or you go first and
     // get the final swap), so there's nothing to wait for
@@ -1642,8 +2457,6 @@ function guidance(
 
 /** Your cat's look and name, before the game starts. */
 function CatEditor({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
-  const setLook = (change: Partial<CatLook>) =>
-    onChange({ ...profile, look: { ...profile.look, ...change } });
   const [open, setOpen] = useState(false);
   return (
     // Closed to start, showing your cat and name, so the gift is what you see first. A
@@ -1667,63 +2480,272 @@ function CatEditor({ profile, onChange }: { profile: Profile; onChange: (p: Prof
       </button>
       <div id="er-cat-drawer" className="er-cat-drawer" inert={!open}>
         <div className="er-cat-drawer-inner">
-          <div className="er-cat-editor">
-            <div className="er-cat-preview">
-              <Cat look={profile.look} className="er-sprite" />
-              <span className="er-cat-preview-name">{profile.name.trim() || 'You'}</span>
-            </div>
-            <div className="er-cat-options">
-              <label className="er-field">
-                <span className="er-field-label">Name</span>
-                <input
-                  type="text"
-                  value={profile.name}
-                  maxLength={NAME_MAX}
-                  placeholder="You"
-                  autoComplete="nickname"
-                  spellCheck={false}
-                  onChange={(e) => onChange({ ...profile, name: cleanName(e.target.value) })}
-                />
-              </label>
-              <OptionRow
-                legend="Coat"
-                name="coat"
-                value={profile.look.coat}
-                options={COATS.map((c) => ({ label: c.name, swatch: c.fur }))}
-                onChange={(coat) => setLook({ coat })}
-              />
-              <OptionRow
-                legend="Markings"
-                name="markings"
-                value={profile.look.markings}
-                options={MARKINGS.map((label) => ({ label }))}
-                onChange={(markings) => setLook({ markings })}
-              />
-              <OptionRow
-                legend="Eyes"
-                name="eyes"
-                value={profile.look.eyes}
-                options={EYES.map((e) => ({ label: e.name, swatch: e.color }))}
-                onChange={(eyes) => setLook({ eyes })}
-              />
-              <OptionRow
-                legend="Accessory"
-                name="accessory"
-                value={profile.look.accessory}
-                options={ACCESSORIES.map((label) => ({ label }))}
-                onChange={(accessory) => setLook({ accessory })}
-              />
-            </div>
-          </div>
+          <CatOptions profile={profile} onChange={onChange} />
         </div>
       </div>
     </section>
   );
 }
 
+/** Your cat beside its name and look options: in the setup panel's drawer and the home
+    page's corner. */
+function CatOptions({ profile, onChange }: { profile: Profile; onChange: (p: Profile) => void }) {
+  const setLook = (change: Partial<CatLook>) =>
+    onChange({ ...profile, look: { ...profile.look, ...change } });
+  return (
+    <div className="er-cat-editor">
+      <div className="er-cat-preview">
+        <Cat look={profile.look} className="er-sprite" />
+        <span className="er-cat-preview-name">{profile.name.trim() || 'You'}</span>
+      </div>
+      <div className="er-cat-options">
+        <label className="er-field">
+          <span className="er-field-label">Name</span>
+          <input
+            type="text"
+            value={profile.name}
+            maxLength={NAME_MAX}
+            placeholder="You"
+            autoComplete="nickname"
+            spellCheck={false}
+            onChange={(e) => onChange({ ...profile, name: cleanName(e.target.value) })}
+          />
+        </label>
+        <OptionRow
+          legend="Coat"
+          name="coat"
+          value={profile.look.coat}
+          options={COATS.map((c) => ({ label: c.name, swatch: c.fur }))}
+          onChange={(coat) => setLook({ coat })}
+        />
+        <OptionRow
+          legend="Fur"
+          name="fur"
+          value={profile.look.fur}
+          options={FURS.map((label) => ({ label }))}
+          onChange={(fur) => setLook({ fur })}
+        />
+        <OptionRow
+          legend="Markings"
+          name="markings"
+          value={profile.look.markings}
+          options={MARKINGS.map((label) => ({ label }))}
+          onChange={(markings) => setLook({ markings })}
+        />
+        <OptionRow
+          legend="Eyes"
+          name="eyes"
+          value={profile.look.eyes}
+          options={EYES.map((e) => ({ label: e.name, swatch: e.color }))}
+          onChange={(eyes) => setLook({ eyes })}
+        />
+        <OptionRow
+          legend="Accessory"
+          name="accessory"
+          value={profile.look.accessory}
+          options={ACCESSORIES.map((label) => ({ label }))}
+          onChange={(accessory) => setLook({ accessory })}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** Your cat in the home page's top corner. It opens a whole-screen view of your cat,
+    your settings (the same as the game's menu) and your past games. */
+function HomeCat({
+  profile,
+  prefs,
+  history,
+  onProfile,
+  onPrefs,
+  onClearHistory,
+}: {
+  profile: Profile;
+  prefs: Prefs;
+  history: PastGame[];
+  onProfile: (p: Profile) => void;
+  onPrefs: (p: Prefs) => void;
+  onClearHistory: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  /** Whether Clear Game History is asking to be sure. */
+  const [clearing, setClearing] = useState(false);
+  const name = profile.name.trim() || 'You';
+  return (
+    <>
+      <button
+        type="button"
+        className="er-me-button"
+        aria-label={`Your cat, ${name}`}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      >
+        <Cat look={profile.look} className="er-sprite" />
+      </button>
+      {open && (
+        <div
+          className="er-me"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="er-me-cat"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') setOpen(false);
+          }}
+        >
+          <div className="er-me-inner">
+            <button
+              type="button"
+              className="er-button er-button-quiet er-me-back"
+              // Focus starts here, so Escape and Tab work straight away
+              autoFocus
+              onClick={() => setOpen(false)}
+            >
+              ‹ Back
+            </button>
+
+            <section className="er-me-section" aria-labelledby="er-me-cat">
+              <h2 id="er-me-cat" className="er-section-title">
+                Your Cat
+              </h2>
+              <CatOptions profile={profile} onChange={onProfile} />
+            </section>
+
+            <section className="er-me-section" aria-labelledby="er-me-settings">
+              <h2 id="er-me-settings" className="er-section-title">
+                Settings
+              </h2>
+              <div className="er-toggle-row">
+                <label className="er-toggle">
+                  <input
+                    className="er-toggle-input"
+                    type="checkbox"
+                    role="switch"
+                    checked={prefs.muteFeed}
+                    onChange={(e) => onPrefs({ ...prefs, muteFeed: e.target.checked })}
+                  />
+                  <span className="er-toggle-track" aria-hidden="true" />
+                  Mute History Feed
+                </label>
+                <InfoTip id="er-mute-info" label="What's muting the feed?">
+                  Hides the feed in the corner during a game. The History Log still has everything.
+                </InfoTip>
+              </div>
+            </section>
+
+            <section className="er-me-section" aria-labelledby="er-me-games">
+              <h2 id="er-me-games" className="er-section-title">
+                Past Games
+              </h2>
+              {history.length === 0 ? (
+                <p className="er-quiet er-me-empty">
+                  No games yet. Once you finish one, what you brought and what you went home with
+                  show up here.
+                </p>
+              ) : (
+                <ul className="er-past">
+                  {history.map((past) => (
+                    <li key={past.at} className="er-past-game">
+                      <div className="er-past-head">
+                        <span className="er-past-room">{past.room}</span>
+                        <span className="er-quiet">{pastDate(past.at)}</span>
+                      </div>
+                      <PastGiftLine label="Went home with" gift={past.won} />
+                      <PastGiftLine label="Brought" gift={past.brought} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {/* Clearing can't be undone, so it asks first */}
+              {history.length > 0 &&
+                (clearing ? (
+                  <div className="er-me-confirm" role="group" aria-labelledby="er-me-clear-ask">
+                    <p id="er-me-clear-ask" className="er-me-confirm-text">
+                      {history.length === 1
+                        ? 'Clear your past game?'
+                        : `Clear all ${history.length} past games?`}{' '}
+                      This can&rsquo;t be undone.
+                    </p>
+                    <div className="er-me-confirm-actions">
+                      <button
+                        type="button"
+                        className="er-button er-button-quiet er-grow"
+                        autoFocus
+                        onClick={() => setClearing(false)}
+                      >
+                        Keep Them
+                      </button>
+                      <button
+                        type="button"
+                        className="er-button er-button-danger er-grow"
+                        onClick={() => {
+                          onClearHistory();
+                          setClearing(false);
+                        }}
+                      >
+                        Clear History
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="er-link-button er-me-clear"
+                    onClick={() => setClearing(true)}
+                  >
+                    Clear Game History
+                  </button>
+                ))}
+            </section>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** "Dec 4", or "Dec 4, 2025" from another year. */
+function pastDate(at: number) {
+  const date = new Date(at);
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+  });
+}
+
+/** A gift in your past games: its icon, what it was to you, and its name. */
+function PastGiftLine({ label, gift }: { label: string; gift: PastGame['won'] }) {
+  return (
+    <div className="er-past-gift">
+      <span className="er-past-art" aria-hidden="true">
+        <GiftItemSprite sprite={gift.sprite} className="er-sprite" />
+      </span>
+      <span className="er-past-text">
+        <span className="er-quiet">{label}</span>
+        <GiftName item={{ ...gift, appeal: 0 }} />
+      </span>
+    </div>
+  );
+}
+
 /** The gift you're bringing: what it is, where to find it, its icon and its wrapping. */
-function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftDraft) => void }) {
+function GiftEditor({
+  draft,
+  theme,
+  onChange,
+  onMoreIcons,
+}: {
+  draft: GiftDraft;
+  /** The game's theme: its own icons come first. */
+  theme: ThemeId;
+  onChange: (d: GiftDraft) => void;
+  /** Opens the pop-up with every icon. */
+  onMoreIcons: () => void;
+}) {
   const set = (change: Partial<GiftDraft>) => onChange({ ...draft, ...change });
+  const icons = iconsFor(theme);
   const badLink = cleanLink(draft.link) === null;
   return (
     <section className="er-picker-section" aria-labelledby="er-gift-title">
@@ -1734,12 +2756,19 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
         <div className="er-gift-main">
           <div className="er-cat-preview er-gift-preview">
             <span className="er-gift-preview-art">
-              <WrappedGift wrap={draft.wrap} shape={draft.shape} className="er-sprite" />
-              {draft.icon && <GiftItemSprite sprite={draft.icon} className="er-sprite" />}
+              {/* A frame the size of the biggest box, so changing boxes doesn't move
+                  anything around it */}
+              <span className="er-gift-preview-box">
+                <WrappedGift
+                  wrap={draft.wrap}
+                  ribbon={draft.ribbon}
+                  shape={draft.shape}
+                  className="er-sprite"
+                />
+              </span>
+              <GiftItemSprite sprite={draft.icon} className="er-sprite" />
             </span>
-            <span className="er-cat-preview-name er-gift-preview-name">
-              {draft.name.trim() || 'Your gift'}
-            </span>
+            <span className="er-cat-preview-name er-gift-preview-name">{giftNameOf(draft)}</span>
           </div>
           <div className="er-cat-options er-gift-fields">
             <label className="er-field">
@@ -1748,7 +2777,8 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
                 type="text"
                 value={draft.name}
                 maxLength={GIFT_NAME_MAX}
-                placeholder="What’s inside?"
+                // An empty name goes by the icon's
+                placeholder={giftNameOf({ ...draft, name: '' })}
                 autoComplete="off"
                 onChange={(e) => set({ name: cleanGiftName(e.target.value) })}
               />
@@ -1776,15 +2806,28 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
           </div>
         </div>
         <div className="er-gift-choices">
+          <IconRow
+            icons={icons}
+            value={draft.icon}
+            onChange={(icon) => set({ icon })}
+            onMore={onMoreIcons}
+          />
           <OptionRow
-            legend="Icon"
-            name="icon"
-            value={ICONS.findIndex((i) => i.sprite === draft.icon)}
-            options={ICONS.map((i) => ({
-              label: i.label,
-              art: <GiftItemSprite sprite={i.sprite} className="er-sprite" />,
+            legend="Box"
+            name="shape"
+            value={draft.shape}
+            options={SHAPE_NAMES.map((label, shape) => ({
+              label,
+              art: (
+                <WrappedGift
+                  wrap={draft.wrap}
+                  ribbon={draft.ribbon}
+                  shape={shape}
+                  className="er-sprite"
+                />
+              ),
             }))}
-            onChange={(i) => set({ icon: ICONS[i].sprite })}
+            onChange={(shape) => set({ shape })}
           />
           <OptionRow
             legend="Wrapping"
@@ -1794,14 +2837,11 @@ function GiftEditor({ draft, onChange }: { draft: GiftDraft; onChange: (d: GiftD
             onChange={(wrap) => set({ wrap })}
           />
           <OptionRow
-            legend="Box"
-            name="shape"
-            value={draft.shape}
-            options={SHAPE_NAMES.map((label, shape) => ({
-              label,
-              art: <WrappedGift wrap={draft.wrap} shape={shape} className="er-sprite" />,
-            }))}
-            onChange={(shape) => set({ shape })}
+            legend="Ribbon"
+            name="ribbon"
+            value={draft.ribbon}
+            options={RIBBONS.map((r) => ({ label: r.name, swatch: r.color }))}
+            onChange={(ribbon) => set({ ribbon })}
           />
         </div>
       </div>
@@ -1825,7 +2865,7 @@ function OptionRow({
 }) {
   return (
     <fieldset className="er-option-row">
-      <legend className="er-field-label">{legend}</legend>
+      <legend className="er-field-label er-option-legend">{legend}</legend>
       <div className="er-options">
         {options.map((option, i) => (
           <label
@@ -1864,6 +2904,146 @@ function OptionRow({
   );
 }
 
+/** The icon choices: two rows of them, ending in a plus that opens every icon to
+    search. The icon you picked always shows, in the last spot if it would be hidden. */
+function IconRow({
+  icons,
+  value,
+  onChange,
+  onMore,
+}: {
+  icons: Icon[];
+  value: string;
+  onChange: (sprite: string) => void;
+  onMore: () => void;
+}) {
+  // How many tiles fit in a row, measured, since it changes with the panel's width
+  const [perRow, setPerRow] = useState(ICONS_PER_ROW_GUESS);
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const observer = new ResizeObserver(() => {
+      const tile = row.firstElementChild as HTMLElement | null;
+      if (!tile) return;
+      const gap = parseFloat(getComputedStyle(row).columnGap) || 0;
+      setPerRow(Math.max(2, Math.floor((row.clientWidth + gap) / (tile.offsetWidth + gap))));
+    });
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
+  const room = perRow * 2 - 1;
+  const shown = icons.slice(0, room);
+  const picked = icons.find((i) => i.sprite === value);
+  if (picked && !shown.includes(picked)) shown[shown.length - 1] = picked;
+  return (
+    <fieldset className="er-option-row">
+      <legend className="er-field-label er-option-legend">Icon</legend>
+      <div className="er-options" ref={rowRef}>
+        {shown.map((icon) => (
+          <label key={icon.sprite} className="er-option er-option-art" title={icon.label}>
+            <input
+              type="radio"
+              name="er-icon"
+              checked={value === icon.sprite}
+              onChange={() => onChange(icon.sprite)}
+            />
+            <GiftItemSprite sprite={icon.sprite} className="er-sprite" />
+            <span className="er-sr-only">{icon.label}</span>
+          </label>
+        ))}
+        <button
+          type="button"
+          className="er-option er-option-art er-option-more"
+          title="More icons"
+          aria-label="More icons"
+          aria-haspopup="dialog"
+          onClick={onMore}
+        >
+          +
+        </button>
+      </div>
+    </fieldset>
+  );
+}
+
+/** Before the icon rows are measured: a row on a desktop panel. */
+const ICONS_PER_ROW_GUESS = 10;
+
+/** Every gift icon in a pop-up, with a search over their names. Picking one closes it. */
+function IconPicker({
+  icons,
+  value,
+  onPick,
+  onClose,
+}: {
+  icons: Icon[];
+  value: string;
+  onPick: (sprite: string) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const words = query.trim().toLowerCase();
+  const found = icons.filter((i) => i.label.toLowerCase().includes(words));
+  return (
+    <div
+      className="er-menu-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className="er-menu er-icon-picker"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="er-icon-picker-title"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose();
+        }}
+      >
+        <h2 id="er-icon-picker-title" className="er-menu-title">
+          Choose an Icon
+        </h2>
+        <label className="er-field">
+          <span className="er-sr-only">Search icons</span>
+          <input
+            type="search"
+            value={query}
+            placeholder="Search icons"
+            autoComplete="off"
+            spellCheck={false}
+            // Straight to typing
+            autoFocus
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        {found.length > 0 ? (
+          <div className="er-options er-icon-grid">
+            {found.map((icon) => (
+              <button
+                key={icon.sprite}
+                type="button"
+                className="er-option er-option-art"
+                title={icon.label}
+                aria-label={icon.label}
+                aria-pressed={value === icon.sprite}
+                onClick={() => onPick(icon.sprite)}
+              >
+                <GiftItemSprite sprite={icon.sprite} className="er-sprite" />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="er-menu-note">No icons match “{query.trim()}”.</p>
+        )}
+        <button type="button" className="er-button er-button-quiet" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** An offer at the top of the page: one to you, to accept or decline (saying how many
     more are waiting), or yours, to withdraw while you wait for an answer. */
 function OfferLine({
@@ -1871,11 +3051,14 @@ function OfferLine({
   players,
   offer,
   onTrade,
+  children,
 }: {
   state: GameState;
   players: Player[];
   offer: Offer;
   onTrade: (action: TradeAction) => void;
+  /** Shown at the end of the buttons' row: the trading countdown. */
+  children?: ReactNode;
 }) {
   const item = (id: GiftId) => state.gifts.find((g) => g.id === id)!.item;
   if (offer.to === YOU) {
@@ -1883,8 +3066,7 @@ function OfferLine({
     return (
       <>
         {players[offer.from].name} offers the <GiftName item={item(offer.gives)} /> for your{' '}
-        <GiftName item={item(offer.gets)} />. ({waiting} {waiting === 1 ? 'offer' : 'offers'}{' '}
-        waiting)
+        <GiftName item={item(offer.gets)} />.{waiting > 1 && ` (${waiting} offers waiting)`}
         <br />
         <span className="er-prompt-actions">
           <button
@@ -1901,6 +3083,7 @@ function OfferLine({
           >
             Decline
           </button>
+          {children}
         </span>
       </>
     );
@@ -1920,6 +3103,7 @@ function OfferLine({
         >
           Withdraw
         </button>
+        {children}
       </span>
     </>
   );
